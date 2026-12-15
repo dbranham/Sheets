@@ -12,6 +12,24 @@ from musicscore.score import Score
 from musicscore.staff import Staff
 from musicscore.voice import Voice
 
+def findSubdivision(onsetFrames, quarterNoteFrames):
+    # number of equal parts to divide a quarter note into, so that the shortest common note fits
+    gaps = np.diff(onsetFrames)
+    if len(gaps) == 0:
+        return 1
+
+    # start from a low percentile rather than the minimum, which could be a false onset,
+    # then move to the average of the gaps that are similar to it
+    shortestGap = np.percentile(gaps, 10)
+    for _ in range(5):
+        similarGaps = gaps[(gaps >= 0.75 * shortestGap) & (gaps <= 1.35 * shortestGap)]
+        if len(similarGaps) == 0:
+            break
+        shortestGap = similarGaps.mean()
+
+    # choose the closest by ratio: quarters, eighths, triplets, sixteenths, sextuplets or thirty-seconds
+    return min((1, 2, 3, 4, 6, 8), key=lambda n: abs(np.log(quarterNoteFrames / shortestGap / n)))
+
 def buildScoreFromAudioFile(filename):
     # Create score
     score = Score()
@@ -57,6 +75,7 @@ def buildScoreFromAudioFile(filename):
 
     quarterNoteInSeconds = 60.0 / float(tempo[0])
     quarterNoteFrames = np.round(quarterNoteInSeconds / times[1])
+    subdivision = findSubdivision(onsetDetectionTimes[:-1], quarterNoteFrames)
     currentNoteFrames = 0
     currentChord = [0] * 12
     onsetDetectionTimesFrameCounter = 0
@@ -72,7 +91,13 @@ def buildScoreFromAudioFile(filename):
         # if current frame equals next onset frame, add chord to score
         if i == onsetDetectionTimes[onsetDetectionTimesFrameCounter]:
             noteDurationFloat = float(currentNoteFrames) / quarterNoteFrames
-            noteDurationRational = Fraction(noteDurationFloat).limit_denominator(1)
+
+            # round to the nearest subdivision, with halves rounding up. Every note lasts at least
+            # one subdivision, only the gap before the first onset can round down to nothing
+            isBeforeFirstOnset = onsetDetectionTimesFrameCounter == 0 and len(onsetDetectionTimes) > 1
+            minimumUnits = 0 if isBeforeFirstOnset else 1
+            noteDurationUnits = max(minimumUnits, int(noteDurationFloat * subdivision + 0.5))
+            noteDurationRational = Fraction(noteDurationUnits, subdivision)
 
             if noteDurationRational != 0:
                 midiValues = []
