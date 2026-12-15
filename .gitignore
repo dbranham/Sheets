@@ -4,3 +4,6 @@ venv/
 
 # Python bytecode cache
 __pycache__/
+
+# Generated sheet music
+*.svg
