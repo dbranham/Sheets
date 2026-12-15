@@ -79,6 +79,7 @@ def buildScoreFromAudioFile(filename):
     currentNoteFrames = 0
     currentChord = [0] * 12
     onsetDetectionTimesFrameCounter = 0
+    hasMusicStarted = False
 
     # loop through each frame
     for i in range(0, len(freqs)):
@@ -109,7 +110,10 @@ def buildScoreFromAudioFile(filename):
                 loudnessStart = segmentStart + min(2, halfLength - 1)
                 segmentLoudness = rms[loudnessStart:segmentStart + halfLength].max()
 
-                if segmentLoudness > silenceThreshold:
+                isSilent = segmentLoudness <= silenceThreshold
+                hasMusicStarted = hasMusicStarted or not isSilent
+
+                if not isSilent:
                     # normalize values in currentChord list, then add then to chord if value is above a threshold
                     for note in range(0, 12):
                         normalizedNoteIntensity = currentChord[note] / currentNoteFrames
@@ -120,7 +124,12 @@ def buildScoreFromAudioFile(filename):
                 if len(midiValues) == 0: 
                     midiValues.append(0)
 
-                part.add_chord(Chord(midiValues, noteDurationRational))
+                # leave out leading silence, so the score begins with the first sound. The audio itself
+                # isn't trimmed, as that would change the detected onsets and tempo
+                # TODO: look into downbeat detection. The first sound is assumed to be beat 1, which puts
+                # the barlines in the wrong place for pieces that start with a pickup or an intentional rest
+                if hasMusicStarted:
+                    part.add_chord(Chord(midiValues, noteDurationRational))
 
             # next onset frame
             onsetDetectionTimesFrameCounter += 1
