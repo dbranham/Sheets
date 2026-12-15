@@ -1,3 +1,4 @@
+import argparse
 import librosa
 import numpy as np
 from pathlib import Path
@@ -91,12 +92,25 @@ def buildScoreFromAudioFile(filename):
     return score
 
 if __name__ == '__main__':
-    filename = "Reference Scales_On C.mp3"
     testsDir = Path(__file__).resolve().parent / "tests"
-    filePath = testsDir / "audio" / filename
+    audioDir = testsDir / "audio"
+
+    parser = argparse.ArgumentParser(description="Generate a MusicXML score from an audio file.")
+    parser.add_argument(
+        "filename",
+        nargs="?",
+        type=Path,
+        default=audioDir / "Reference Scales_On C.mp3",
+        help="path to an audio file, or the name of a file in src/tests/audio (default: Reference Scales_On C.mp3)")
+    args = parser.parse_args()
+
+    # use the path as given, otherwise look for it in the test audio folder
+    filePath = args.filename if args.filename.is_file() else audioDir / args.filename
+    if not filePath.is_file():
+        parser.error(f"audio file not found: {args.filename}")
 
     score = buildScoreFromAudioFile(filePath)
 
-    xml_path = (testsDir / "results" / filename).with_suffix('.xml')
+    xml_path = (testsDir / "results" / filePath.name).with_suffix('.xml')
     score.export_xml(xml_path)
     
