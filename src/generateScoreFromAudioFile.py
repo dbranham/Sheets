@@ -41,6 +41,11 @@ def buildScoreFromAudioFile(filename):
             units='frames'), 
         len(freqs) - 1)
     
+    # loudness of each frame, anything 40 dB below the loudest frame is silence
+    # the fixed minimum is for recordings that contain only background noise
+    rms = librosa.feature.rms(y=y)[0]
+    silenceThreshold = max(0.01 * rms.max(), 0.0005)
+
     # Harmonic content extraction
     y_harmonic, y_percussive = librosa.effects.hpss(y)
 
@@ -72,13 +77,21 @@ def buildScoreFromAudioFile(filename):
             if noteDurationRational != 0:
                 midiValues = []
 
-                # normalize values in currentChord list, then add then to chord if value is above a threshold
-                for note in range(0, 12):
-                    normalizedNoteIntensity = currentChord[note] / currentNoteFrames
-                    if normalizedNoteIntensity > 0.3:
-                        midiValues.append(60 + note)
+                # use the loudest frame in the first half of the segment, as the end contains the next note's attack
+                # skip the first 2 frames, as the rms window still overlaps the previous sound there
+                segmentStart = i - currentNoteFrames + 1
+                halfLength = max(1, currentNoteFrames // 2)
+                loudnessStart = segmentStart + min(2, halfLength - 1)
+                segmentLoudness = rms[loudnessStart:segmentStart + halfLength].max()
 
-                # add rest instead of a chord if no notes in chord
+                if segmentLoudness > silenceThreshold:
+                    # normalize values in currentChord list, then add then to chord if value is above a threshold
+                    for note in range(0, 12):
+                        normalizedNoteIntensity = currentChord[note] / currentNoteFrames
+                        if normalizedNoteIntensity > 0.3:
+                            midiValues.append(60 + note)
+
+                # add rest instead of a chord if silent or no notes in chord
                 if len(midiValues) == 0: 
                     midiValues.append(0)
 
