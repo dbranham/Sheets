@@ -1,9 +1,5 @@
 import argparse
-import os
-import shutil
-import subprocess
 import sys
-import webbrowser
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -46,22 +42,10 @@ def convertScoreToSvg(xmlPath):
 
     return svgPaths
 
-def openImage(imagePath):
-    imagePath = imagePath.resolve()
-
-    if sys.platform == 'win32':
-        os.startfile(imagePath)
-    elif shutil.which('wslpath') and shutil.which('explorer.exe'):
-        # WSL has no image viewer of its own, so use the Windows default
-        windowsPath = subprocess.check_output(['wslpath', '-w', str(imagePath)], text=True).strip()
-        subprocess.run(['explorer.exe', windowsPath])   # exit code is 1 even on success
-    elif not webbrowser.open(imagePath.as_uri()):
-        print(f"could not find a program to open {imagePath}", file=sys.stderr)
-
 if __name__ == '__main__':
     resultsDir = Path(__file__).resolve().parent / "tests" / "results"
 
-    parser = argparse.ArgumentParser(description="Convert MusicXML scores to SVG sheet music and open them.")
+    parser = argparse.ArgumentParser(description="Convert MusicXML scores to SVG sheet music.")
     parser.add_argument(
         "filenames",
         nargs="*",
@@ -81,9 +65,8 @@ if __name__ == '__main__':
         try:
             for svgPath in convertScoreToSvg(xmlPath):
                 print(f"created {svgPath}")
-                openImage(svgPath)
         except (OSError, ValueError, ET.ParseError) as error:
-            print(f"could not display {filename}: {error}", file=sys.stderr)
+            print(f"could not convert {filename}: {error}", file=sys.stderr)
             failed = True
 
     sys.exit(1 if failed else 0)
