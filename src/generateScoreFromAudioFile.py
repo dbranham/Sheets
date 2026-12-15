@@ -39,7 +39,7 @@ def buildScoreFromAudioFile(filename):
             y=y, 
             sr=sr, 
             units='frames'), 
-        len(freqs))
+        len(freqs) - 1)
     
     # Harmonic content extraction
     y_harmonic, y_percussive = librosa.effects.hpss(y)
