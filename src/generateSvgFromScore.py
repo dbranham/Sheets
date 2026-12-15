@@ -17,19 +17,32 @@ def convertScoreToSvg(xmlPath):
     xmlText = xmlPath.read_text(encoding='utf-8-sig')
 
     # verovio renders empty or damaged files without complaint, so check the file first
-    if ET.fromstring(xmlText).tag != 'score-partwise':
+    root = ET.fromstring(xmlText)
+    if root.tag != 'score-partwise':
         raise ValueError("not a MusicXML score")
+
+    # musicscore puts a beam on every note of a chord, verovio drops notes unless it is only on the first
+    for note in root.iter('note'):
+        if note.find('chord') is not None:
+            for beam in note.findall('beam'):
+                note.remove(beam)
 
     toolkit = verovio.toolkit()
     toolkit.setOptions(RENDER_OPTIONS)
 
-    if not toolkit.loadData(xmlText):
+    if not toolkit.loadData(ET.tostring(root, encoding='unicode')):
         raise ValueError("verovio could not read the score")
 
-    svgPaths = []
-    for page in range(1, toolkit.getPageCount() + 1):
-        svg = toolkit.renderToSVG(page)
+    svgPages = [toolkit.renderToSVG(page) for page in range(1, toolkit.getPageCount() + 1)]
 
+    # verovio can lose notes without failing, so compare the note counts before saving anything
+    expectedNotes = sum(note.find('rest') is None for note in root.iter('note'))
+    renderedNotes = sum(svg.count('class="note"') for svg in svgPages)
+    if renderedNotes != expectedNotes:
+        raise ValueError(f"verovio rendered {renderedNotes} of {expectedNotes} notes")
+
+    svgPaths = []
+    for page, svg in enumerate(svgPages, start=1):
         # verovio's background is transparent, which hides the black notes in dark image viewers
         rootTagEnd = svg.index('>', svg.index('<svg')) + 1
         svg = svg[:rootTagEnd] + '<rect width="100%" height="100%" fill="white"/>' + svg[rootTagEnd:]
