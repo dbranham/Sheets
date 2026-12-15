@@ -92,11 +92,11 @@ def buildScoreFromMP3(filename):
 
 if __name__ == '__main__':
     filename = "Reference Scales_On C.mp3"
-    projectRoot = Path(__file__).resolve().parent.parent
-    filePath = projectRoot / "test" / "audio" / filename
+    testsDir = Path(__file__).resolve().parent / "tests"
+    filePath = testsDir / "audio" / filename
 
     score = buildScoreFromMP3(filePath)
 
-    xml_path = (projectRoot / "test" / "results" / filename).with_suffix('.xml')
+    xml_path = (testsDir / "results" / filename).with_suffix('.xml')
     score.export_xml(xml_path)
     
