@@ -11,7 +11,7 @@ from musicscore.score import Score
 from musicscore.staff import Staff
 from musicscore.voice import Voice
 
-def buildScoreFromMP3(filename):
+def buildScoreFromAudioFile(filename):
     # Create score
     score = Score()
     part = score.add_child(Part('P1', name='Part 1'))
@@ -95,7 +95,7 @@ if __name__ == '__main__':
     testsDir = Path(__file__).resolve().parent / "tests"
     filePath = testsDir / "audio" / filename
 
-    score = buildScoreFromMP3(filePath)
+    score = buildScoreFromAudioFile(filePath)
 
     xml_path = (testsDir / "results" / filename).with_suffix('.xml')
     score.export_xml(xml_path)
