@@ -3,6 +3,7 @@ import librosa
 import numpy as np
 from pathlib import Path
 from fractions import Fraction
+from scipy.optimize import nnls
 
 from musicscore.beat import Beat
 from musicscore.chord import Chord
@@ -11,6 +12,51 @@ from musicscore.part import Part
 from musicscore.score import Score
 from musicscore.staff import Staff
 from musicscore.voice import Voice
+
+LOWEST_MIDI_VALUE = 24  # C1
+SEMITONE_COUNT = 84     # 7 octaves, C1 through B7
+
+def createNoteTemplates():
+    # column n is what the CQT shows when only semitone n is played: the note, its harmonics at 1/h^1.5 of
+    # its amplitude, and the leakage of each into the neighboring semitones (from the CQT's Hann window)
+    binFrequencies = 2.0 ** (np.arange(SEMITONE_COUNT) / 12)     # relative to C1
+    binsPerBandwidth = (2 ** (2 / 12) + 1) / (2 ** (2 / 12) - 1)
+    templates = np.zeros((SEMITONE_COUNT, SEMITONE_COUNT))
+
+    for harmonic in range(1, 9):
+        offset = (np.outer(1 / binFrequencies, binFrequencies) * harmonic - 1) * binsPerBandwidth
+        offset[np.isclose(np.abs(offset), 1)] += 2e-5   # avoid dividing by zero
+        templates += harmonic ** -1.5 * np.abs(np.sinc(offset) / (1 - offset ** 2))
+
+    # square root, so that quiet notes aren't drowned out by loud ones
+    templates = np.sqrt(templates)
+    return templates / np.linalg.norm(templates, axis=0)
+
+def findMidiValues(pitchClassStrengths, semitoneStrengths, noteTemplates):
+    # The chromagram decides which of the 12 notes are playing, the semitones decide in which octaves.
+    # The strongest semitone can't be used directly, as harmonics are often louder than the note itself,
+    # so find the mix of note templates which best explains all of the semitone strengths.
+    if semitoneStrengths.max() <= 0:
+        return []
+
+    relativeStrengths = semitoneStrengths / semitoneStrengths.max()
+    noteAmounts, _ = nnls(noteTemplates, np.sqrt(relativeStrengths))
+    noteAmounts /= noteAmounts.max()
+
+    # a note needs some energy at its own pitch, otherwise it's only explaining another note's harmonics
+    noteAmounts[relativeStrengths < 0.15] = 0
+
+    midiValues = []
+    for pitchClass in np.flatnonzero(pitchClassStrengths > 0.3):
+        octaveAmounts = noteAmounts[pitchClass::12]
+        if octaveAmounts.max() <= 0.05:
+            continue
+
+        # more than one octave if they're about as strong as each other
+        for octave in np.flatnonzero(octaveAmounts >= 0.9 * octaveAmounts.max()):
+            midiValues.append(int(LOWEST_MIDI_VALUE + pitchClass + 12 * octave))
+
+    return sorted(midiValues)
 
 def findSubdivision(onsetFrames, quarterNoteFrames):
     # number of equal parts to divide a quarter note into, so that the shortest common note fits
@@ -67,17 +113,32 @@ def buildScoreFromAudioFile(filename):
     # Harmonic content extraction
     y_harmonic, y_percussive = librosa.effects.hpss(y)
 
+    # estimate how far the recording is from A440, in semitones. The chromagram can't do this itself,
+    # as it has 3 bins per semitone and so mistakes 25 cents sharp for 8 cents flat
+    tuning = librosa.estimate_tuning(y=y_harmonic, sr=sr, bins_per_octave=12)
+
     # use Constant Q Transform to calculate Pitch Class Profile (PCP), normalized
     chromagram = librosa.feature.chroma_cqt(
         y=y_harmonic, 
-        sr=sr, 
+        sr=sr,
+        tuning=3 * tuning,
         n_octaves=7)
+
+    # use Constant Q Transform to calculate the strength of each semitone from C1 to B7
+    semitones = np.abs(librosa.cqt(
+        y=y_harmonic,
+        sr=sr,
+        fmin=librosa.midi_to_hz(LOWEST_MIDI_VALUE),
+        n_bins=SEMITONE_COUNT,
+        bins_per_octave=12,
+        tuning=tuning))
+    noteTemplates = createNoteTemplates()
 
     quarterNoteInSeconds = 60.0 / float(tempo[0])
     quarterNoteFrames = np.round(quarterNoteInSeconds / times[1])
     subdivision = findSubdivision(onsetDetectionTimes[:-1], quarterNoteFrames)
     currentNoteFrames = 0
-    currentChord = [0] * 12
+    currentChord = np.zeros(12)
     onsetDetectionTimesFrameCounter = 0
     hasMusicStarted = False
 
@@ -85,9 +146,8 @@ def buildScoreFromAudioFile(filename):
     for i in range(0, len(freqs)):
         currentNoteFrames += 1
 
-        # loop through each note in chromagram at frame i, generate running total of intensity for each note
-        for j in range(0, 12):
-            currentChord[j] += chromagram[j][i]
+        # generate running total of intensity for each note in chromagram at frame i
+        currentChord += chromagram[:, i]
 
         # if current frame equals next onset frame, add chord to score
         if i == onsetDetectionTimes[onsetDetectionTimesFrameCounter]:
@@ -114,11 +174,15 @@ def buildScoreFromAudioFile(filename):
                 hasMusicStarted = hasMusicStarted or not isSilent
 
                 if not isSilent:
-                    # normalize values in currentChord list, then add then to chord if value is above a threshold
-                    for note in range(0, 12):
-                        normalizedNoteIntensity = currentChord[note] / currentNoteFrames
-                        if normalizedNoteIntensity > 0.3:
-                            midiValues.append(60 + note)
+                    # average the semitones without the last 3 frames, which hold the next note's attack
+                    semitonesEnd = max(segmentStart + 1, i + 1 - 3)
+                    segmentSemitones = semitones[:, segmentStart:semitonesEnd].mean(axis=1)
+
+                    # find the notes and their octaves
+                    midiValues = findMidiValues(
+                        currentChord / currentNoteFrames,
+                        segmentSemitones,
+                        noteTemplates)
 
                 # add rest instead of a chord if silent or no notes in chord
                 if len(midiValues) == 0: 
@@ -134,7 +198,7 @@ def buildScoreFromAudioFile(filename):
             # next onset frame
             onsetDetectionTimesFrameCounter += 1
             currentNoteFrames = 0
-            currentChord = [0] * 12
+            currentChord = np.zeros(12)
 
     return score
 
