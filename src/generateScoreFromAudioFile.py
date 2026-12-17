@@ -115,12 +115,7 @@ def findStruckNotes(midiValues, strengthsBefore, strengthsAfter, noteTemplates):
 
     return [midiValue for midiValue, struck in zip(midiValues, isStruck) if struck]
 
-def findSubdivision(onsetFrames, quarterNoteFrames):
-    # number of equal parts to divide a quarter note into, so that the shortest common note fits
-    gaps = np.diff(onsetFrames)
-    if len(gaps) == 0:
-        return 1
-
+def findShortestGap(gaps):
     # start from a low percentile rather than the minimum, which could be a false onset,
     # then move to the average of the gaps that are similar to it
     shortestGap = np.percentile(gaps, 10)
@@ -129,6 +124,44 @@ def findSubdivision(onsetFrames, quarterNoteFrames):
         if len(similarGaps) == 0:
             break
         shortestGap = similarGaps.mean()
+
+    return shortestGap
+
+def findOnsets(y, sr):
+    onsetEnvelope = librosa.onset.onset_strength(y=y, sr=sr)
+    onsets = librosa.onset.onset_detect(onset_envelope=onsetEnvelope, sr=sr, units='frames')
+    gaps = np.diff(onsets)
+    if len(gaps) == 0:
+        return onsets
+
+    # only look for quiet notes if there's a steady pulse: most gaps are the length of the shortest note
+    shortestGap = findShortestGap(gaps)
+    if np.mean((gaps >= 0.75 * shortestGap) & (gaps <= 1.35 * shortestGap)) < 0.65:
+        return onsets
+
+    # librosa's threshold is relative to the loudest attack in the recording, so it misses quiet notes.
+    # Accept a weaker peak (delta is 0.07 by default) if it's on the pulse between the notes on either side,
+    # and isn't in near silence (20 dB below the loudest frame), where weak peaks are notes being released.
+    loudness = librosa.feature.rms(y=y)[0]
+    quietOnsets = []
+    weakerPeaks = librosa.onset.onset_detect(onset_envelope=onsetEnvelope, sr=sr, units='frames', delta=0.03)
+    for peak in np.setdiff1d(weakerPeaks, onsets):
+        after = np.searchsorted(onsets, peak)
+        if 0 < after < len(onsets):
+            steps = np.array([peak - onsets[after - 1], onsets[after] - peak]) / shortestGap
+            isOnPulse = steps.min() >= 0.75 and np.all(np.abs(steps - np.round(steps)) <= 0.15)
+            if isOnPulse and loudness[peak + 2:peak + 6].max(initial=0) >= 0.1 * loudness.max():
+                quietOnsets.append(peak)
+
+    return np.union1d(onsets, quietOnsets).astype(int)
+
+def findSubdivision(onsetFrames, quarterNoteFrames):
+    # number of equal parts to divide a quarter note into, so that the shortest common note fits
+    gaps = np.diff(onsetFrames)
+    if len(gaps) == 0:
+        return 1
+
+    shortestGap = findShortestGap(gaps)
 
     # choose the closest by ratio: quarters, eighths, triplets, sixteenths, sextuplets or thirty-seconds
     return min((1, 2, 3, 4, 6, 8), key=lambda n: abs(np.log(quarterNoteFrames / shortestGap / n)))
@@ -171,10 +204,7 @@ def buildScoreFromAudioFile(filename, tempo=None):
 
     # get onset detecion times, append last frame
     onsetDetectionTimes = np.append(
-        librosa.onset.onset_detect(
-            y=y, 
-            sr=sr, 
-            units='frames'), 
+        findOnsets(y, sr), 
         len(freqs) - 1)
     
     # loudness of each frame, anything 40 dB below the loudest frame is silence

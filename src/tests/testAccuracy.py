@@ -12,9 +12,9 @@ AUDIO_FILENAME = "bach-prelude-c-major-156935.mp3"
 TEMPO = 64          # the detected tempo is double this, which would put every barline in the wrong place
 SKIPPED_BAR = 26    # this recording leaves out bar 26 of the piece
 
-# the accuracy when this test was written, rounded down. Raise these as the transcription improves
-MINIMUM_FOUND = 0.864       # share of the notes in the piece which are in the score
-MINIMUM_CORRECT = 0.889     # share of the notes in the score which are in the piece
+# the current accuracy, rounded down. Raise these as the transcription improves
+MINIMUM_FOUND = 0.898       # share of the notes in the piece which are in the score
+MINIMUM_CORRECT = 0.890     # share of the notes in the score which are in the piece
 
 SEMITONES = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
 NOTE_NAMES = ('C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B')
