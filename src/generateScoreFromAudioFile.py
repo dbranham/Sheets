@@ -78,7 +78,8 @@ def findSubdivision(onsetFrames, quarterNoteFrames):
     # choose the closest by ratio: quarters, eighths, triplets, sixteenths, sextuplets or thirty-seconds
     return min((1, 2, 3, 4, 6, 8), key=lambda n: abs(np.log(quarterNoteFrames / shortestGap / n)))
 
-def buildScoreFromAudioFile(filename):
+def buildScoreFromAudioFile(filename, tempo=None):
+    # tempo is in quarter notes per minute, and is detected from the audio if not given
     # Create score
     score = Score()
     part = score.add_child(Part('P1', name='Part 1'))
@@ -97,7 +98,13 @@ def buildScoreFromAudioFile(filename):
         sr=sr)
     
     times = librosa.times_like(freqs)
-    tempo = librosa.feature.tempo(y=y, sr=sr)
+    if tempo is None:
+        detectedTempo = float(librosa.feature.tempo(y=y, sr=sr)[0])
+        # a detected tempo is always a whole number of frames per beat, so round off the floating point error
+        quarterNoteFrames = np.round(60.0 / detectedTempo / times[1])
+    else:
+        # not rounded, as that would turn 110 BPM into 112
+        quarterNoteFrames = 60.0 / tempo / times[1]
 
     # get onset detecion times, append last frame
     onsetDetectionTimes = np.append(
@@ -136,8 +143,6 @@ def buildScoreFromAudioFile(filename):
         tuning=tuning))
     noteTemplates = createNoteTemplates()
 
-    quarterNoteInSeconds = 60.0 / float(tempo[0])
-    quarterNoteFrames = np.round(quarterNoteInSeconds / times[1])
     subdivision = findSubdivision(onsetDetectionTimes[:-1], quarterNoteFrames)
     currentNoteFrames = 0
     currentChord = np.zeros(12)
@@ -204,6 +209,18 @@ def buildScoreFromAudioFile(filename):
 
     return score
 
+def parseTempo(text):
+    try:
+        tempo = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {text}")
+
+    # far outside of this range the score takes forever to build, or can't be built at all
+    if not 10 <= tempo <= 1000:
+        raise argparse.ArgumentTypeError(f"must be from 10 to 1000, not {text}")
+
+    return tempo
+
 if __name__ == '__main__':
     testsDir = Path(__file__).resolve().parent / "tests"
     audioDir = testsDir / "audio"
@@ -215,6 +232,10 @@ if __name__ == '__main__':
         type=Path,
         default=audioDir / "Reference Scales_On C.mp3",
         help="path to an audio file, or the name of a file in src/tests/audio (default: Reference Scales_On C.mp3)")
+    parser.add_argument(
+        "--tempo",
+        type=parseTempo,
+        help="tempo in quarter notes per minute, from 10 to 1000 (default: detected from the audio)")
     args = parser.parse_args()
 
     # use the path as given, otherwise look for it in the test audio folder
@@ -222,7 +243,7 @@ if __name__ == '__main__':
     if not filePath.is_file():
         parser.error(f"audio file not found: {args.filename}")
 
-    score = buildScoreFromAudioFile(filePath)
+    score = buildScoreFromAudioFile(filePath, args.tempo)
 
     xml_path = (testsDir / "results" / filePath.name).with_suffix('.xml')
     score.export_xml(xml_path)
