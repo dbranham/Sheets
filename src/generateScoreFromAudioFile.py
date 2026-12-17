@@ -8,6 +8,7 @@ from scipy.optimize import nnls
 from musicscore.beat import Beat
 from musicscore.chord import Chord
 from musicscore.measure import Measure
+from musicscore.metronome import Metronome
 from musicscore.part import Part
 from musicscore.score import Score
 from musicscore.staff import Staff
@@ -78,6 +79,14 @@ def findSubdivision(onsetFrames, quarterNoteFrames):
     # choose the closest by ratio: quarters, eighths, triplets, sixteenths, sextuplets or thirty-seconds
     return min((1, 2, 3, 4, 6, 8), key=lambda n: abs(np.log(quarterNoteFrames / shortestGap / n)))
 
+def createTempoMark(tempo):
+    # show a whole number, as sheet music does
+    tempoMark = Metronome(int(tempo + 0.5))
+
+    # playback can be more exact, musicscore would give it the whole number too
+    tempoMark.sound.tempo = round(float(tempo), 2)
+    return tempoMark
+
 def buildScoreFromAudioFile(filename, tempo=None):
     # tempo is in quarter notes per minute, and is detected from the audio if not given
     # Create score
@@ -99,9 +108,9 @@ def buildScoreFromAudioFile(filename, tempo=None):
     
     times = librosa.times_like(freqs)
     if tempo is None:
-        detectedTempo = float(librosa.feature.tempo(y=y, sr=sr)[0])
+        tempo = float(librosa.feature.tempo(y=y, sr=sr)[0])
         # a detected tempo is always a whole number of frames per beat, so round off the floating point error
-        quarterNoteFrames = np.round(60.0 / detectedTempo / times[1])
+        quarterNoteFrames = np.round(60.0 / tempo / times[1])
     else:
         # not rounded, as that would turn 110 BPM into 112
         quarterNoteFrames = 60.0 / tempo / times[1]
@@ -200,7 +209,13 @@ def buildScoreFromAudioFile(filename, tempo=None):
                 # TODO: look into downbeat detection. The first sound is assumed to be beat 1, which puts
                 # the barlines in the wrong place for pieces that start with a pickup or an intentional rest
                 if hasMusicStarted:
-                    part.add_chord(Chord(midiValues, noteDurationRational))
+                    chord = Chord(midiValues, noteDurationRational)
+
+                    # the tempo goes above the first chord, and applies to the whole score
+                    if not part.get_children():
+                        chord.metronome = createTempoMark(tempo)
+
+                    part.add_chord(chord)
 
             # next onset frame
             onsetDetectionTimesFrameCounter += 1
