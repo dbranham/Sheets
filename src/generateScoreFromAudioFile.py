@@ -13,13 +13,13 @@ from musicscore.score import Score
 from musicscore.staff import Staff
 from musicscore.voice import Voice
 
-LOWEST_MIDI_VALUE = 24  # C1
-SEMITONE_COUNT = 84     # 7 octaves, C1 through B7
+LOWEST_MIDI_VALUE = 21  # A0
+SEMITONE_COUNT = 88     # standard piano, A0 through C8
 
 def createNoteTemplates():
     # column n is what the CQT shows when only semitone n is played: the note, its harmonics at 1/h^1.5 of
     # its amplitude, and the leakage of each into the neighboring semitones (from the CQT's Hann window)
-    binFrequencies = 2.0 ** (np.arange(SEMITONE_COUNT) / 12)     # relative to C1
+    binFrequencies = 2.0 ** (np.arange(SEMITONE_COUNT) / 12)     # relative to A0
     binsPerBandwidth = (2 ** (2 / 12) + 1) / (2 ** (2 / 12) - 1)
     templates = np.zeros((SEMITONE_COUNT, SEMITONE_COUNT))
 
@@ -48,13 +48,15 @@ def findMidiValues(pitchClassStrengths, semitoneStrengths, noteTemplates):
 
     midiValues = []
     for pitchClass in np.flatnonzero(pitchClassStrengths > 0.3):
-        octaveAmounts = noteAmounts[pitchClass::12]
+        # the chromagram starts at C, but the semitones start at LOWEST_MIDI_VALUE
+        lowestIndex = (pitchClass - LOWEST_MIDI_VALUE) % 12
+        octaveAmounts = noteAmounts[lowestIndex::12]
         if octaveAmounts.max() <= 0.05:
             continue
 
         # more than one octave if they're about as strong as each other
         for octave in np.flatnonzero(octaveAmounts >= 0.9 * octaveAmounts.max()):
-            midiValues.append(int(LOWEST_MIDI_VALUE + pitchClass + 12 * octave))
+            midiValues.append(int(LOWEST_MIDI_VALUE + lowestIndex + 12 * octave))
 
     return sorted(midiValues)
 
@@ -124,7 +126,7 @@ def buildScoreFromAudioFile(filename):
         tuning=3 * tuning,
         n_octaves=7)
 
-    # use Constant Q Transform to calculate the strength of each semitone from C1 to B7
+    # use Constant Q Transform to calculate the strength of each semitone from A0 to C8
     semitones = np.abs(librosa.cqt(
         y=y_harmonic,
         sr=sr,
