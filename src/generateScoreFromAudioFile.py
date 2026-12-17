@@ -20,12 +20,12 @@ SEMITONE_COUNT = 88     # standard piano, A0 through C8
 def createNoteTemplates():
     # column n is what the CQT shows when only semitone n is played: the note, its harmonics at 1/h^1.5 of
     # its amplitude, and the leakage of each into the neighboring semitones (from the CQT's Hann window)
-    binFrequencies = 2.0 ** (np.arange(SEMITONE_COUNT) / 12)     # relative to A0
-    binsPerBandwidth = (2 ** (2 / 12) + 1) / (2 ** (2 / 12) - 1)
+    binFrequencies = 2.0 ** (np.arange(SEMITONE_COUNT) / 12)    # relative to A0
+    qualityFactor = (2 ** (2 / 12) + 1) / (2 ** (2 / 12) - 1)   # cycles in each CQT window, about 17.3
     templates = np.zeros((SEMITONE_COUNT, SEMITONE_COUNT))
 
     for harmonic in range(1, 9):
-        offset = (np.outer(1 / binFrequencies, binFrequencies) * harmonic - 1) * binsPerBandwidth
+        offset = (np.outer(1 / binFrequencies, binFrequencies) * harmonic - 1) * qualityFactor
         offset[np.isclose(np.abs(offset), 1)] += 2e-5   # avoid dividing by zero
         templates += harmonic ** -1.5 * np.abs(np.sinc(offset) / (1 - offset ** 2))
 
@@ -60,6 +60,44 @@ def findMidiValues(pitchClassStrengths, semitoneStrengths, noteTemplates):
             midiValues.append(int(LOWEST_MIDI_VALUE + lowestIndex + 12 * octave))
 
     return sorted(midiValues)
+
+def findStruckNotes(midiValues, strengthsBefore, strengthsAfter, noteTemplates):
+    # which of the notes were played at this onset, rather than still sounding from an earlier one
+    increases = np.maximum(strengthsAfter - strengthsBefore, 0)
+    if len(midiValues) == 0 or increases.max() <= 0:
+        return []
+
+    relativeIncreases = increases / increases.max()
+    noteIndexes = np.array(midiValues) - LOWEST_MIDI_VALUE
+    harmonicOffsets = np.round(12 * np.log2(np.arange(1, 9))).astype(int)     # semitones above the note
+
+    # 1. A played note gets louder at its own pitch. As another note's harmonics can make it louder too,
+    # it also has to be a large part of the mix of notes which best explains the increase in sound.
+    isLouder = (relativeIncreases >= 0.15) & (strengthsAfter >= 1.15 * strengthsBefore)
+    noteAmounts, _ = nnls(noteTemplates, np.sqrt(relativeIncreases))
+    louderAmounts = (noteAmounts * isLouder)[noteIndexes]
+    isStruck = (louderAmounts > 0) & (louderAmounts >= 0.3 * louderAmounts.max())
+
+    # 2. A repeated note can get quieter at its own pitch, as it interferes with its earlier vibration,
+    # but its octave harmonic still jumps. That only counts if no other played note explains the jump.
+    explainedBins = noteIndexes[isStruck][:, None] + harmonicOffsets
+    explainedBins = np.concatenate([explainedBins - 1, explainedBins, explainedBins + 1], axis=None)
+    hasJumped = (relativeIncreases >= 0.2) & (strengthsAfter >= 5 * strengthsBefore)
+    isInRange = (explainedBins >= 0) & (explainedBins < SEMITONE_COUNT)     # -1 would wrap around to C8
+    hasJumped[explainedBins[isInRange]] = False
+    for n, octaveIndex in enumerate(noteIndexes + 12):
+        if octaveIndex < SEMITONE_COUNT and hasJumped[octaveIndex]:
+            isStruck[n] = True
+
+    # 3. If that finds nothing, look for a softly repeated note, where at least 2 of the first 6 harmonics double
+    if not isStruck.any():
+        hasDoubled = (relativeIncreases >= 0.1) & (strengthsAfter >= 2 * strengthsBefore)
+        harmonicBins = [index + harmonicOffsets[:6] for index in noteIndexes]
+        doubledCounts = np.array([hasDoubled[bins[bins < SEMITONE_COUNT]].sum() for bins in harmonicBins])
+        if doubledCounts.max() >= 2:
+            isStruck[doubledCounts.argmax()] = True
+
+    return [midiValue for midiValue, struck in zip(midiValues, isStruck) if struck]
 
 def findSubdivision(onsetFrames, quarterNoteFrames):
     # number of equal parts to divide a quarter note into, so that the shortest common note fits
@@ -157,6 +195,7 @@ def buildScoreFromAudioFile(filename, tempo=None):
     currentChord = np.zeros(12)
     onsetDetectionTimesFrameCounter = 0
     hasMusicStarted = False
+    scoreChords = []    # [MIDI values, duration], added to the score at the end as durations can grow
 
     # loop through each frame
     for i in range(0, len(freqs)):
@@ -178,6 +217,7 @@ def buildScoreFromAudioFile(filename, tempo=None):
 
             if noteDurationRational != 0:
                 midiValues = []
+                isSustained = False
 
                 # use the loudest frame in the first half of the segment, as the end contains the next note's attack
                 # skip the first 2 frames, as the rms window still overlaps the previous sound there
@@ -200,6 +240,22 @@ def buildScoreFromAudioFile(filename, tempo=None):
                         segmentSemitones,
                         noteTemplates)
 
+                    # compare just before the onset to the attack, to leave out notes which are still sounding
+                    if segmentStart > 0 and midiValues:
+                        onset = segmentStart - 1
+                        attackEnd = max(onset, min(onset + 3, i - 1))
+                        struckNotes = findStruckNotes(
+                            midiValues,
+                            semitones[:, max(0, onset - 2)],
+                            semitones[:, onset:attackEnd + 1].max(axis=1),
+                            noteTemplates)
+
+                        if struckNotes:
+                            midiValues = struckNotes
+                        else:
+                            # nothing was played, unless there was no earlier note which could still be sounding
+                            isSustained = len(scoreChords) > 0 and scoreChords[-1][0] != [0]
+
                 # add rest instead of a chord if silent or no notes in chord
                 if len(midiValues) == 0: 
                     midiValues.append(0)
@@ -208,19 +264,24 @@ def buildScoreFromAudioFile(filename, tempo=None):
                 # isn't trimmed, as that would change the detected onsets and tempo
                 # TODO: look into downbeat detection. The first sound is assumed to be beat 1, which puts
                 # the barlines in the wrong place for pieces that start with a pickup or an intentional rest
-                if hasMusicStarted:
-                    chord = Chord(midiValues, noteDurationRational)
-
-                    # the tempo goes above the first chord, and applies to the whole score
-                    if not part.get_children():
-                        chord.metronome = createTempoMark(tempo)
-
-                    part.add_chord(chord)
+                if isSustained:
+                    scoreChords[-1][1] += noteDurationRational
+                elif hasMusicStarted:
+                    scoreChords.append([midiValues, noteDurationRational])
 
             # next onset frame
             onsetDetectionTimesFrameCounter += 1
             currentNoteFrames = 0
             currentChord = np.zeros(12)
+
+    for index, (midiValues, duration) in enumerate(scoreChords):
+        chord = Chord(midiValues, duration)
+
+        # the tempo goes above the first chord, and applies to the whole score
+        if index == 0:
+            chord.metronome = createTempoMark(tempo)
+
+        part.add_chord(chord)
 
     return score
 
