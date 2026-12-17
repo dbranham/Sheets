@@ -7,3 +7,7 @@ __pycache__/
 
 # Generated sheet music
 *.svg
+*.xml
+
+# Temporary test audio from librosa
+src/tests/audio/librosa/
