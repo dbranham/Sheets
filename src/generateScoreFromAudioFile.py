@@ -75,6 +75,20 @@ def findStruckNotes(midiValues, strengthsBefore, strengthsAfter, noteTemplates):
     # it also has to be a large part of the mix of notes which best explains the increase in sound.
     isLouder = (relativeIncreases >= 0.15) & (strengthsAfter >= 1.15 * strengthsBefore)
     noteAmounts, _ = nnls(noteTemplates, np.sqrt(relativeIncreases))
+
+    # A note an octave above a held note is missed by findMidiValues, as it looks like the held note's harmonic.
+    # If it's the main new sound, it was played, unless the lower note's 3rd or 5th harmonic also jumped.
+    # Those can't come from the upper note, so they mean that the lower note was played again.
+    newIndex = np.argmax(noteAmounts * isLouder)
+    lowerIndex = newIndex - 12
+    if isLouder[newIndex] and newIndex not in noteIndexes and lowerIndex in noteIndexes:
+        oddBins = lowerIndex + harmonicOffsets[[2, 4]]
+        oddBins = oddBins[oddBins < SEMITONE_COUNT]
+        oddHasJumped = (relativeIncreases[oddBins] >= 0.1) & (strengthsAfter[oddBins] >= 2 * strengthsBefore[oddBins])
+        if not oddHasJumped.any():
+            noteIndexes = np.sort(np.append(noteIndexes, newIndex))
+            midiValues = (noteIndexes + LOWEST_MIDI_VALUE).tolist()
+
     louderAmounts = (noteAmounts * isLouder)[noteIndexes]
     isStruck = (louderAmounts > 0) & (louderAmounts >= 0.3 * louderAmounts.max())
 
