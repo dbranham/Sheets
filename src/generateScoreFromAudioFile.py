@@ -18,16 +18,18 @@ LOWEST_MIDI_VALUE = 21  # A0
 SEMITONE_COUNT = 88     # standard piano, A0 through C8
 
 def createNoteTemplates():
-    # column n is what the CQT shows when only semitone n is played: the note, its harmonics at 1/h^1.5 of
-    # its amplitude, and the leakage of each into the neighboring semitones (from the CQT's Hann window)
+    # column n is what the CQT shows when only semitone n is played: the note and its harmonics, with the leakage
+    # of each into the neighboring semitones (from the CQT's Hann window). Harmonic h is weighted 1/h^1.5, which is
+    # an amplitude of 1/h, times the 1/sqrt(h) that librosa.cqt scales higher frequencies by
     binFrequencies = 2.0 ** (np.arange(SEMITONE_COUNT) / 12)    # relative to A0
     qualityFactor = (2 ** (2 / 12) + 1) / (2 ** (2 / 12) - 1)   # cycles in each CQT window, about 17.3
     templates = np.zeros((SEMITONE_COUNT, SEMITONE_COUNT))
 
     for harmonic in range(1, 9):
         offset = (np.outer(1 / binFrequencies, binFrequencies) * harmonic - 1) * qualityFactor
-        offset[np.isclose(np.abs(offset), 1)] += 2e-5   # avoid dividing by zero
-        templates += harmonic ** -1.5 * np.abs(np.sinc(offset) / (1 - offset ** 2))
+        # a Hann window is a constant plus a cosine, so its frequency response is the sum of 3 sincs
+        hannResponse = np.sinc(offset) + 0.5 * np.sinc(offset - 1) + 0.5 * np.sinc(offset + 1)
+        templates += harmonic ** -1.5 * np.abs(hannResponse)
 
     # square root, so that quiet notes aren't drowned out by loud ones
     templates = np.sqrt(templates)
