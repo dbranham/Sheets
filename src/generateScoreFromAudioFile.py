@@ -237,88 +237,81 @@ def buildScoreFromAudioFile(filename, tempo=None):
     noteTemplates = createNoteTemplates()
 
     subdivision = findSubdivision(onsetDetectionTimes[:-1], quarterNoteFrames)
-    currentNoteFrames = 0
-    currentChord = np.zeros(12)
-    onsetDetectionTimesFrameCounter = 0
     hasMusicStarted = False
     scoreChords = []    # [MIDI values, duration], added to the score at the end as durations can grow
 
-    # loop through each frame
-    for i in range(0, len(freqs)):
-        currentNoteFrames += 1
+    # loop through each segment, from the frame after the previous onset up to and including the next onset
+    segmentStart = 0
+    for onsetFrame in np.unique(onsetDetectionTimes):
+        currentNoteFrames = onsetFrame - segmentStart + 1
+        isFirstOnset = segmentStart == 0
 
-        # generate running total of intensity for each note in chromagram at frame i
-        currentChord += chromagram[:, i]
+        # running total of intensity for each note in chromagram over the segment
+        currentChord = chromagram[:, segmentStart:onsetFrame + 1].sum(axis=1)
 
-        # if current frame equals next onset frame, add chord to score
-        if i == onsetDetectionTimes[onsetDetectionTimesFrameCounter]:
-            noteDurationFloat = float(currentNoteFrames) / quarterNoteFrames
+        noteDurationFloat = float(currentNoteFrames) / quarterNoteFrames
 
-            # round to the nearest subdivision, with halves rounding up. Every note lasts at least
-            # one subdivision, only the gap before the first onset can round down to nothing
-            isBeforeFirstOnset = onsetDetectionTimesFrameCounter == 0 and len(onsetDetectionTimes) > 1
-            minimumUnits = 0 if isBeforeFirstOnset else 1
-            noteDurationUnits = max(minimumUnits, int(noteDurationFloat * subdivision + 0.5))
-            noteDurationRational = Fraction(noteDurationUnits, subdivision)
+        # round to the nearest subdivision, with halves rounding up. Every note lasts at least
+        # one subdivision, only the gap before the first onset can round down to nothing
+        isBeforeFirstOnset = isFirstOnset and len(onsetDetectionTimes) > 1
+        minimumUnits = 0 if isBeforeFirstOnset else 1
+        noteDurationUnits = max(minimumUnits, int(noteDurationFloat * subdivision + 0.5))
+        noteDurationRational = Fraction(noteDurationUnits, subdivision)
 
-            if noteDurationRational != 0:
-                midiValues = []
-                isSustained = False
+        if noteDurationRational != 0:
+            midiValues = []
+            isSustained = False
 
-                # use the loudest frame in the first half of the segment, as the end contains the next note's attack
-                # skip the first 2 frames, as the rms window still overlaps the previous sound there
-                segmentStart = i - currentNoteFrames + 1
-                halfLength = max(1, currentNoteFrames // 2)
-                loudnessStart = segmentStart + min(2, halfLength - 1)
-                segmentLoudness = rms[loudnessStart:segmentStart + halfLength].max()
+            # use the loudest frame in the first half of the segment, as the end contains the next note's attack
+            # skip the first 2 frames, as the rms window still overlaps the previous sound there
+            halfLength = max(1, currentNoteFrames // 2)
+            loudnessStart = segmentStart + min(2, halfLength - 1)
+            segmentLoudness = rms[loudnessStart:segmentStart + halfLength].max()
 
-                isSilent = segmentLoudness <= silenceThreshold
-                hasMusicStarted = hasMusicStarted or not isSilent
+            isSilent = segmentLoudness <= silenceThreshold
+            hasMusicStarted = hasMusicStarted or not isSilent
 
-                if not isSilent:
-                    # average the semitones without the last 3 frames, which hold the next note's attack
-                    semitonesEnd = max(segmentStart + 1, i + 1 - 3)
-                    segmentSemitones = semitones[:, segmentStart:semitonesEnd].mean(axis=1)
+            if not isSilent:
+                # average the semitones without the last 3 frames, which hold the next note's attack
+                semitonesEnd = max(segmentStart + 1, onsetFrame + 1 - 3)
+                segmentSemitones = semitones[:, segmentStart:semitonesEnd].mean(axis=1)
 
-                    # find the notes and their octaves
-                    midiValues = findMidiValues(
-                        currentChord / currentNoteFrames,
-                        segmentSemitones,
+                # find the notes and their octaves
+                midiValues = findMidiValues(
+                    currentChord / currentNoteFrames,
+                    segmentSemitones,
+                    noteTemplates)
+
+                # compare just before the onset to the attack, to leave out notes which are still sounding
+                if segmentStart > 0 and midiValues:
+                    onset = segmentStart - 1
+                    attackEnd = max(onset, min(onset + 3, onsetFrame - 1))
+                    struckNotes = findStruckNotes(
+                        midiValues,
+                        semitones[:, max(0, onset - 2)],
+                        semitones[:, onset:attackEnd + 1].max(axis=1),
                         noteTemplates)
 
-                    # compare just before the onset to the attack, to leave out notes which are still sounding
-                    if segmentStart > 0 and midiValues:
-                        onset = segmentStart - 1
-                        attackEnd = max(onset, min(onset + 3, i - 1))
-                        struckNotes = findStruckNotes(
-                            midiValues,
-                            semitones[:, max(0, onset - 2)],
-                            semitones[:, onset:attackEnd + 1].max(axis=1),
-                            noteTemplates)
+                    if struckNotes:
+                        midiValues = struckNotes
+                    else:
+                        # nothing was played, unless there was no earlier note which could still be sounding
+                        isSustained = len(scoreChords) > 0 and scoreChords[-1][0] != [0]
 
-                        if struckNotes:
-                            midiValues = struckNotes
-                        else:
-                            # nothing was played, unless there was no earlier note which could still be sounding
-                            isSustained = len(scoreChords) > 0 and scoreChords[-1][0] != [0]
+            # add rest instead of a chord if silent or no notes in chord
+            if len(midiValues) == 0: 
+                midiValues.append(0)
 
-                # add rest instead of a chord if silent or no notes in chord
-                if len(midiValues) == 0: 
-                    midiValues.append(0)
+            # leave out leading silence, so the score begins with the first sound. The audio itself
+            # isn't trimmed, as that would change the detected onsets and tempo
+            # TODO: look into downbeat detection. The first sound is assumed to be beat 1, which puts
+            # the barlines in the wrong place for pieces that start with a pickup or an intentional rest
+            if isSustained:
+                scoreChords[-1][1] += noteDurationRational
+            elif hasMusicStarted:
+                scoreChords.append([midiValues, noteDurationRational])
 
-                # leave out leading silence, so the score begins with the first sound. The audio itself
-                # isn't trimmed, as that would change the detected onsets and tempo
-                # TODO: look into downbeat detection. The first sound is assumed to be beat 1, which puts
-                # the barlines in the wrong place for pieces that start with a pickup or an intentional rest
-                if isSustained:
-                    scoreChords[-1][1] += noteDurationRational
-                elif hasMusicStarted:
-                    scoreChords.append([midiValues, noteDurationRational])
-
-            # next onset frame
-            onsetDetectionTimesFrameCounter += 1
-            currentNoteFrames = 0
-            currentChord = np.zeros(12)
+        segmentStart = onsetFrame + 1
 
     for index, (midiValues, duration) in enumerate(scoreChords):
         chord = Chord(midiValues, duration)
