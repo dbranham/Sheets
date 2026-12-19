@@ -6004,9 +6004,20 @@
           <step>E</step>
           <octave>4</octave>
         </pitch>
-        <duration>2</duration>
+        <duration>1</duration>
         <voice>1</voice>
-        <type>quarter</type>
+        <type>eighth</type>
+        <beam number="1">begin</beam>
+      </note>
+      <note>
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
     </measure>
     <measure number="67">
@@ -6015,23 +6026,13 @@
       </attributes>
       <note>
         <pitch>
-          <step>D</step>
-          <octave>4</octave>
-        </pitch>
-        <duration>1</duration>
-        <voice>1</voice>
-        <type>quarter</type>
-      </note>
-      <note>
-        <pitch>
           <step>C</step>
           <octave>3</octave>
         </pitch>
-        <duration>3</duration>
+        <duration>4</duration>
         <tie type="start" />
         <voice>1</voice>
-        <type>half</type>
-        <dot />
+        <type>whole</type>
         <notations>
           <tied type="start" />
         </notations>
@@ -6042,11 +6043,10 @@
           <step>G</step>
           <octave>3</octave>
         </pitch>
-        <duration>3</duration>
+        <duration>4</duration>
         <tie type="start" />
         <voice>1</voice>
-        <type>half</type>
-        <dot />
+        <type>whole</type>
         <notations>
           <tied type="start" />
         </notations>
@@ -6061,46 +6061,10 @@
           <step>C</step>
           <octave>3</octave>
         </pitch>
-        <duration>4</duration>
-        <tie type="stop" />
-        <tie type="start" />
-        <voice>1</voice>
-        <type>whole</type>
-        <notations>
-          <tied type="stop" />
-          <tied type="start" />
-        </notations>
-      </note>
-      <note>
-        <chord />
-        <pitch>
-          <step>G</step>
-          <octave>3</octave>
-        </pitch>
-        <duration>4</duration>
-        <tie type="stop" />
-        <tie type="start" />
-        <voice>1</voice>
-        <type>whole</type>
-        <notations>
-          <tied type="stop" />
-          <tied type="start" />
-        </notations>
-      </note>
-    </measure>
-    <measure number="69">
-      <attributes>
-        <divisions>2</divisions>
-      </attributes>
-      <note>
-        <pitch>
-          <step>C</step>
-          <octave>3</octave>
-        </pitch>
         <duration>1</duration>
         <tie type="stop" />
         <voice>1</voice>
-        <type>eighth</type>
+        <type>quarter</type>
         <notations>
           <tied type="stop" />
         </notations>
@@ -6114,31 +6078,17 @@
         <duration>1</duration>
         <tie type="stop" />
         <voice>1</voice>
-        <type>eighth</type>
+        <type>quarter</type>
         <notations>
           <tied type="stop" />
         </notations>
       </note>
       <note>
         <rest />
-        <duration>1</duration>
-        <tie type="start" />
-        <voice>1</voice>
-        <type>eighth</type>
-        <notations>
-          <tied type="start" />
-        </notations>
-      </note>
-      <note>
-        <rest />
-        <duration>6</duration>
-        <tie type="stop" />
+        <duration>3</duration>
         <voice>1</voice>
         <type>half</type>
         <dot />
-        <notations>
-          <tied type="stop" />
-        </notations>
       </note>
       <barline location="right">
         <bar-style>light-heavy</bar-style>

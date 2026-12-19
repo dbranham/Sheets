@@ -178,7 +178,7 @@ def findSubdivision(onsetFrames, quarterNoteFrames):
     return next(n for n, fit in zip(SUBDIVISIONS, fits) if fit >= max(fits) - SUBDIVISION_MARGIN)
 
 TEMPO_ADAPTATION = 0.3      # how far the tempo moves towards each note's length
-TEMPO_FIT = 0.3             # a note only adjusts the tempo if its length is this close to a whole number of units
+TEMPO_FIT = 0.3             # a note's length is clear if it's this close to a whole number of units
 TEMPO_RANGE = (0.5, 3.0)    # the tempo can't drift further than this from the starting one, as a multiple of a unit
 
 def findNoteDurations(onsetFrames, quarterNoteFrames, subdivision):
@@ -196,12 +196,24 @@ def findNoteDurations(onsetFrames, quarterNoteFrames, subdivision):
         return [max(1, durations[0])]
 
     unitFrames = startFrames
+    previousUnits = None
     for frames in segmentFrames[1:]:
-        units = max(1, int(frames / unitFrames + 0.5))
-        durations.append(units)
+        ratio = frames / unitFrames
+        units = max(1, int(ratio + 0.5))
 
-        # notes that fall between two whole numbers of units say little about the tempo
-        if abs(frames / unitFrames - units) <= TEMPO_FIT:
+        # The grid already fits the notes, so a length between two whole numbers of units may be the
+        # tempo changing, not an odd rhythm. If the previous note was one of those lengths, repeat it,
+        # or the tempo would stop following a ritardando as soon as it fell a little behind.
+        isClear = abs(ratio - units) <= TEMPO_FIT
+        isRepeated = not isClear and previousUnits in (int(ratio), int(ratio) + 1)
+        if isRepeated:
+            units = previousUnits
+
+        durations.append(units)
+        previousUnits = units
+
+        # otherwise the length says little about the tempo
+        if isClear or isRepeated:
             unitFrames += TEMPO_ADAPTATION * (frames / units - unitFrames)
             unitFrames = min(max(unitFrames, TEMPO_RANGE[0] * startFrames), TEMPO_RANGE[1] * startFrames)
 
