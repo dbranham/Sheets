@@ -155,16 +155,57 @@ def findOnsets(y, sr):
 
     return np.union1d(onsets, quietOnsets).astype(int)
 
+SUBDIVISIONS = (1, 2, 3, 4, 6, 8, 12)   # quarters, eighths, triplets, sixteenths, sextuplets, thirty-seconds...
+SUBDIVISION_TOLERANCE = 0.25    # how far a note can be from a whole number of units, and still fit the grid
+SUBDIVISION_MARGIN = 0.05       # a finer grid has to fit this much better, to be worth using
+
 def findSubdivision(onsetFrames, quarterNoteFrames):
-    # number of equal parts to divide a quarter note into, so that the shortest common note fits
+    # number of equal parts to divide a quarter note into, so that the notes fit the grid.
+    # The grid has to suit every note: eighths followed by triplets need sextuplets, as an eighth is 3 of them
+    # and a triplet is 2, while with triplets alone an eighth is 1.5 units and can't be written.
     gaps = np.diff(onsetFrames)
     if len(gaps) == 0:
         return 1
 
-    shortestGap = findShortestGap(gaps)
+    # the share of notes whose length is close to a whole number of units, for each grid
+    fits = []
+    for subdivision in SUBDIVISIONS:
+        units = gaps / (quarterNoteFrames / subdivision)
+        fits.append(np.mean((units >= 0.8) & (np.abs(units - np.round(units)) <= SUBDIVISION_TOLERANCE)))
 
-    # choose the closest by ratio: quarters, eighths, triplets, sixteenths, sextuplets or thirty-seconds
-    return min((1, 2, 3, 4, 6, 8), key=lambda n: abs(np.log(quarterNoteFrames / shortestGap / n)))
+    # the coarsest grid which fits nearly as well as the best, as a finer grid can fit anything
+    # (a note shorter than one unit never fits, a sixteenth is 0.75 of a triplet and shouldn't pass for one)
+    return next(n for n, fit in zip(SUBDIVISIONS, fits) if fit >= max(fits) - SUBDIVISION_MARGIN)
+
+TEMPO_ADAPTATION = 0.3      # how far the tempo moves towards each note's length
+TEMPO_FIT = 0.3             # a note only adjusts the tempo if its length is this close to a whole number of units
+TEMPO_RANGE = (0.5, 3.0)    # the tempo can't drift further than this from the starting one, as a multiple of a unit
+
+def findNoteDurations(onsetFrames, quarterNoteFrames, subdivision):
+    # Duration of each segment in subdivisions, where segment n ends at onsetFrames[n] (inclusive).
+    # The tempo of a performance is rarely constant, a piece can slow down at the end, and rounding each
+    # note's length to the starting tempo would turn a ritardando into longer and longer notes.
+    # Instead follow the tempo: each note is rounded to a whole number of units at the current tempo,
+    # then the tempo moves towards how long a unit appears to have been in that note.
+    # Every note lasts at least one subdivision, only the first segment, the gap before the first onset,
+    # can round down to nothing.
+    startFrames = quarterNoteFrames / subdivision
+    segmentFrames = np.diff(onsetFrames, prepend=-1)
+    durations = [int(segmentFrames[0] / startFrames + 0.5)]
+    if len(onsetFrames) == 1:
+        return [max(1, durations[0])]
+
+    unitFrames = startFrames
+    for frames in segmentFrames[1:]:
+        units = max(1, int(frames / unitFrames + 0.5))
+        durations.append(units)
+
+        # notes that fall between two whole numbers of units say little about the tempo
+        if abs(frames / unitFrames - units) <= TEMPO_FIT:
+            unitFrames += TEMPO_ADAPTATION * (frames / units - unitFrames)
+            unitFrames = min(max(unitFrames, TEMPO_RANGE[0] * startFrames), TEMPO_RANGE[1] * startFrames)
+
+    return durations
 
 def createTempoMark(tempo):
     # show a whole number, as sheet music does
@@ -242,20 +283,15 @@ def buildScoreFromAudioFile(filename, tempo=None):
 
     # loop through each segment, from the frame after the previous onset up to and including the next onset
     segmentStart = 0
-    for onsetFrame in np.unique(onsetDetectionTimes):
+    onsetFrames = np.unique(onsetDetectionTimes)
+    noteDurations = findNoteDurations(onsetFrames, quarterNoteFrames, subdivision)
+    for segmentNumber, onsetFrame in enumerate(onsetFrames):
         currentNoteFrames = onsetFrame - segmentStart + 1
-        isFirstOnset = segmentStart == 0
 
         # running total of intensity for each note in chromagram over the segment
         currentChord = chromagram[:, segmentStart:onsetFrame + 1].sum(axis=1)
 
-        noteDurationFloat = float(currentNoteFrames) / quarterNoteFrames
-
-        # round to the nearest subdivision, with halves rounding up. Every note lasts at least
-        # one subdivision, only the gap before the first onset can round down to nothing
-        isBeforeFirstOnset = isFirstOnset and len(onsetDetectionTimes) > 1
-        minimumUnits = 0 if isBeforeFirstOnset else 1
-        noteDurationUnits = max(minimumUnits, int(noteDurationFloat * subdivision + 0.5))
+        noteDurationUnits = noteDurations[segmentNumber]
         noteDurationRational = Fraction(noteDurationUnits, subdivision)
 
         if noteDurationRational != 0:
