@@ -34,6 +34,37 @@ def getMidiValue(step, alter, octave):
 def getNoteName(midiValue):
     return f"{NOTE_NAMES[midiValue % 12]}{midiValue // 12 - 1}"
 
+# the names of note lengths, in quarter notes, longest first
+NOTE_VALUES = (("whole", Fraction(4)), ("half", Fraction(2)), ("quarter", Fraction(1)), ("eighth", Fraction(1, 2)),
+               ("16th", Fraction(1, 4)), ("32nd", Fraction(1, 8)))
+NOTE_LENGTHS = sorted(
+    [(length * factor, prefix + name)
+     for name, length in NOTE_VALUES
+     for prefix, factor in (("", 1), ("dotted ", Fraction(3, 2)), ("triplet ", Fraction(2, 3)))],
+    reverse=True)
+
+def getLengthName(duration):
+    # for example "dotted quarter", or "half+eighth" for a length which needs tied notes
+    names = []
+    remaining = duration
+    while remaining > 0:
+        match = next(((length, name) for length, name in NOTE_LENGTHS if length <= remaining), None)
+        if match is None:
+            return f"{float(duration):g} quarter notes"
+
+        # a single note of exactly this length is the simplest name for it
+        exact = next((name for length, name in NOTE_LENGTHS if length == remaining), None)
+        if exact:
+            names.append(exact)
+            break
+
+        # otherwise start with the longest plain note which fits
+        length, name = next(((value, name) for name, value in NOTE_VALUES if value <= remaining), match)
+        names.append(name)
+        remaining -= length
+
+    return "+".join(names)
+
 def readScore(xmlPath):
     # Returns the tempo, and a list of (start, duration, MIDI values, bar, position in the bar), one for each
     # moment at which notes are played. Times are in quarter notes, and a duration lasts until the next
@@ -151,10 +182,10 @@ def printMistakes(pairs, finalChord):
             wrong += describeNotes(position, scoreChord[2] - midiValues)
             if keyChord is not finalChord and midiValues & scoreChord[2] and duration != scoreChord[1]:
                 wrongDurations.append(
-                    f"{float(4 * position + 1):g}:{float(4 * scoreChord[1]):g}(not {float(4 * duration):g})")
+                    f"{float(4 * position + 1):g}:{getLengthName(scoreChord[1])} (not {getLengthName(duration)})")
 
     print("Mistakes, as sixteenth:note. Bars and positions are those of the answer key.")
-    print("Durations are in sixteenths: 3:2(not 1) is a chord on the 3rd sixteenth written as an eighth")
+    print("A duration of 3:eighth (not 16th) is a chord on the 3rd sixteenth, written as an eighth")
     for bar, mistakes in sorted(bars.items()):
         if not any(mistakes):
             continue
@@ -162,10 +193,12 @@ def printMistakes(pairs, finalChord):
         print(f"  bar {bar}:")
         for label, descriptions in zip(("missing:", "wrong:", "duration:"), mistakes):
             if descriptions:
-                print(f"    {label:9} {' '.join(descriptions)}")
+                # durations have spaces in them, so they need something else between them
+                separator = ", " if label == "duration:" else " "
+                print(f"    {label:9} {separator.join(descriptions)}")
     print()
 
-def checkAccuracy(xmlPath, keyPath):
+def checkAccuracy(xmlPath, keyPath, verbose=False):
     # a note is only right if it has the right pitch, in a chord matched to the one holding it in the answer key
     keyTempo, keyChords = readScore(keyPath)
     scoreTempo, scoreChords = readScore(xmlPath)
@@ -188,7 +221,8 @@ def checkAccuracy(xmlPath, keyPath):
     }
     minimums = MINIMUMS.get(keyPath.stem, {})
 
-    printMistakes(pairs, finalChord)
+    if verbose:
+        printMistakes(pairs, finalChord)
     passed = True
     for name, (count, total, description) in results.items():
         share = count / total if total else 0.0
@@ -219,6 +253,7 @@ if __name__ == '__main__':
         help="path to a MusicXML file, or the name of a file in src/tests/results, "
              "named after its recording (default: generate one from each recording which has an answer key, "
              "without changing the results folder)")
+    parser.add_argument("-v", "--verbose", action="store_true", help="list the mistakes in each bar")
     args = parser.parse_args()
 
     xmlPath = None
@@ -247,7 +282,7 @@ if __name__ == '__main__':
                     scorePath = Path(tempDir) / keyPath.name
                     buildScoreFromAudioFile(audioPath).export_xml(scorePath)
 
-                passed = checkAccuracy(scorePath, keyPath) and passed
+                passed = checkAccuracy(scorePath, keyPath, args.verbose) and passed
             except (ValueError, ET.ParseError) as error:
                 parser.error(f"could not read the score or answer key: {error}")
 
