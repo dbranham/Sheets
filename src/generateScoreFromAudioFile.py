@@ -180,49 +180,86 @@ def findSubdivision(onsetFrames, quarterNoteFrames):
 
 TEMPO_ADAPTATION = 0.3      # how far the tempo moves towards each note's length
 TEMPO_FIT = 0.3             # a note's length is clear if it's this close to a whole number of units
-TEMPO_RANGE = (0.5, 3.0)    # the tempo can't drift further than this from the starting one, as a multiple of a unit
+TEMPO_RANGE = (0.5, 3.0)    # the tempo can't drift further than this from the starting one, as a multiple of it
+BEAT_GRIDS = (1, 2, 3, 4, 6)    # equal parts a single beat can be divided into, coarsest first
+BEAT_TOLERANCE_FRAMES = 1.25    # onsets are measured in whole frames, so a note's length can be a frame out
 
 # an onset this close to the start, about 0.1 seconds, is the attack of a recording which starts with its first note
 FIRST_ATTACK_FRAMES = 4
 
+def findBeatLengths(segmentFrames, beatRemaining, quarterNoteFrames):
+    # Lengths, in quarter notes, of the notes which fill the rest of the current beat, on the coarsest grid where
+    # all of them sit and the last one ends exactly on the next beat. None if there is no such grid.
+    # A grid for each beat lets sixteenths and triplets be near each other. One grid fine enough for both would
+    # have units of only a couple of frames, too small to measure.
+    for grid in BEAT_GRIDS:
+        lengths = []
+        for frames in segmentFrames:
+            ratio = frames * grid / quarterNoteFrames
+            units = max(1, int(ratio + 0.5))
+            if abs(ratio - units) * quarterNoteFrames / grid > BEAT_TOLERANCE_FRAMES:
+                break
+
+            lengths.append(Fraction(units, grid))
+            if sum(lengths) >= beatRemaining:
+                break
+
+        if sum(lengths) == beatRemaining:
+            return lengths
+
+    return None
+
 def findNoteDurations(onsetFrames, quarterNoteFrames, subdivision):
-    # Duration of each segment in subdivisions, where segment n ends at onsetFrames[n] (inclusive).
+    # Duration of each segment in quarter notes, where segment n ends at onsetFrames[n] (inclusive).
     # The tempo of a performance is rarely constant, a piece can slow down at the end, and rounding each
     # note's length to the starting tempo would turn a ritardando into longer and longer notes.
-    # Instead follow the tempo: each note is rounded to a whole number of units at the current tempo,
-    # then the tempo moves towards how long a unit appears to have been in that note.
-    # Every note lasts at least one subdivision, only the first segment, the gap before the first onset,
-    # can last nothing: it rounds down, or it's only the start of the first note's attack.
-    startFrames = quarterNoteFrames / subdivision
+    # Instead follow the tempo: notes are rounded at the current tempo, then the tempo moves towards how long
+    # a quarter note appears to have been in them.
+    # Notes are rounded a beat at a time where they fill one. Otherwise, a note is rounded on its own to the
+    # subdivision which suits the whole recording.
+    # Every note lasts at least one unit, only the first segment, the gap before the first onset, can last
+    # nothing: it rounds down, or it's only the start of the first note's attack.
     segmentFrames = np.diff(onsetFrames, prepend=-1)
-    durations = [int(segmentFrames[0] / startFrames + 0.5)]
+    firstDuration = Fraction(int(segmentFrames[0] * subdivision / quarterNoteFrames + 0.5), subdivision)
     if len(onsetFrames) == 1:
-        return [max(1, durations[0])]
+        return [max(Fraction(1, subdivision), firstDuration)]
 
     if onsetFrames[0] <= FIRST_ATTACK_FRAMES:
-        durations[0] = 0
+        firstDuration = Fraction(0)
 
-    unitFrames = startFrames
-    previousUnits = None
-    for frames in segmentFrames[1:]:
-        ratio = frames / unitFrames
-        units = max(1, int(ratio + 0.5))
+    durations = [firstDuration]
+    quarterFrames = quarterNoteFrames
+    position = Fraction(0)      # quarter notes from the first onset, so beats are at whole numbers
+    index = 1
+    while index < len(segmentFrames):
+        beatRemaining = int(position) + 1 - position
+        lengths = findBeatLengths(segmentFrames[index:], beatRemaining, quarterFrames)
+        isMeasured = lengths is not None    # whether the lengths say anything about the tempo
+        if not isMeasured:
+            ratio = segmentFrames[index] * subdivision / quarterFrames
+            units = max(1, int(ratio + 0.5))
 
-        # The grid already fits the notes, so a length between two whole numbers of units may be the
-        # tempo changing, not an odd rhythm. If the previous note was one of those lengths, repeat it,
-        # or the tempo would stop following a ritardando as soon as it fell a little behind.
-        isClear = abs(ratio - units) <= TEMPO_FIT
-        isRepeated = not isClear and previousUnits in (int(ratio), int(ratio) + 1)
-        if isRepeated:
-            units = previousUnits
+            # The grid already fits the notes, so a length between two whole numbers of units may be the
+            # tempo changing, not an odd rhythm. If the previous note was one of those lengths, repeat it,
+            # or the tempo would stop following a ritardando as soon as it fell a little behind.
+            isClear = abs(ratio - units) <= TEMPO_FIT
+            previousUnits = durations[-1] * subdivision if index > 1 else None
+            isRepeated = not isClear and previousUnits in (int(ratio), int(ratio) + 1)
+            if isRepeated:
+                units = int(previousUnits)
 
-        durations.append(units)
-        previousUnits = units
+            lengths = [Fraction(units, subdivision)]
+            isMeasured = isClear or isRepeated
 
-        # otherwise the length says little about the tempo
-        if isClear or isRepeated:
-            unitFrames += TEMPO_ADAPTATION * (frames / units - unitFrames)
-            unitFrames = min(max(unitFrames, TEMPO_RANGE[0] * startFrames), TEMPO_RANGE[1] * startFrames)
+        if isMeasured:
+            frames = segmentFrames[index:index + len(lengths)].sum()
+            quarterFrames += TEMPO_ADAPTATION * (frames / float(sum(lengths)) - quarterFrames)
+            quarterFrames = min(max(quarterFrames, TEMPO_RANGE[0] * quarterNoteFrames),
+                                TEMPO_RANGE[1] * quarterNoteFrames)
+
+        durations += lengths
+        position += sum(lengths)
+        index += len(lengths)
 
     return durations
 
@@ -310,8 +347,7 @@ def buildScoreFromAudioFile(filename, tempo=None):
         # running total of intensity for each note in chromagram over the segment
         currentChord = chromagram[:, segmentStart:onsetFrame + 1].sum(axis=1)
 
-        noteDurationUnits = noteDurations[segmentNumber]
-        noteDurationRational = Fraction(noteDurationUnits, subdivision)
+        noteDurationRational = noteDurations[segmentNumber]
 
         if noteDurationRational != 0:
             midiValues = []
