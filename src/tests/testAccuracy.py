@@ -236,7 +236,8 @@ if __name__ == '__main__':
                 if scorePath is None:
                     audioPath = next((testDir / "audio").glob(f"{keyPath.stem}.*"), None)
                     if audioPath is None:
-                        parser.error(f"{keyPath.name} needs a recording of the same name")
+                        print(f"SKIPPED {keyPath.name}: there's no recording of the same name in the audio folder yet")
+                        continue
 
                     print(f"Generating a score of {audioPath.name}...")
                     scorePath = Path(tempDir) / keyPath.name
