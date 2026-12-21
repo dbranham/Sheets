@@ -16,6 +16,7 @@ from musicscore.voice import Voice
 
 LOWEST_MIDI_VALUE = 21  # A0
 SEMITONE_COUNT = 88     # standard piano, A0 through C8
+MIDDLE_C = 60           # the lowest note written in the treble clef, lower ones are in the bass clef
 
 def createNoteTemplates():
     # column n is what the CQT shows when only semitone n is played: the note and its harmonics, with the leakage
@@ -369,13 +370,17 @@ def buildScoreFromAudioFile(filename, tempo=None):
         segmentStart = onsetFrame + 1
 
     for index, (midiValues, duration) in enumerate(scoreChords):
-        chord = Chord(midiValues, duration)
+        # a piano score has 2 staves, the treble clef above the bass clef
+        for staffNumber, isTreble in ((1, True), (2, False)):
+            # a MIDI value of 0 is a rest, which a staff also has when all of the notes belong to the other
+            staffValues = [value for value in midiValues if value and (value >= MIDDLE_C) == isTreble]
+            chord = Chord(staffValues or [0], duration)
 
-        # the tempo goes above the first chord, and applies to the whole score
-        if index == 0:
-            chord.metronome = createTempoMark(tempo)
+            # the tempo goes above the first chord, and applies to the whole score
+            if index == 0 and isTreble:
+                chord.metronome = createTempoMark(tempo)
 
-        part.add_chord(chord)
+            part.add_chord(chord, staff_number=staffNumber)
 
     return score
 

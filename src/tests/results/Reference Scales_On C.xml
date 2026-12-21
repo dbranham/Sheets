@@ -50,9 +50,14 @@
           <beats>4</beats>
           <beat-type>4</beat-type>
         </time>
-        <clef>
+        <staves>2</staves>
+        <clef number="1">
           <sign>G</sign>
           <line>2</line>
+        </clef>
+        <clef number="2">
+          <sign>F</sign>
+          <line>4</line>
         </clef>
       </attributes>
       <direction placement="above">
@@ -73,6 +78,7 @@
         <voice>1</voice>
         <type>half</type>
         <dot />
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -83,6 +89,7 @@
         <tie type="start" />
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -97,6 +104,7 @@
         <tie type="start" />
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -111,6 +119,29 @@
         <tie type="start" />
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="start" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>3</duration>
+        <voice>1</voice>
+        <type>half</type>
+        <dot />
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <tie type="start" />
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -119,6 +150,7 @@
     <measure number="2">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -130,6 +162,7 @@
         <tie type="start" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
           <tied type="start" />
@@ -146,6 +179,7 @@
         <tie type="start" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
           <tied type="start" />
@@ -162,6 +196,23 @@
         <tie type="start" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="stop" />
+          <tied type="start" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>4</duration>
+        <tie type="stop" />
+        <tie type="start" />
+        <voice>1</voice>
+        <type>whole</type>
+        <staff>2</staff>
         <notations>
           <tied type="stop" />
           <tied type="start" />
@@ -171,6 +222,7 @@
     <measure number="3">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -181,6 +233,7 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -195,6 +248,7 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -209,6 +263,7 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -221,6 +276,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -230,6 +286,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -239,11 +296,48 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <tie type="stop" />
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+        <notations>
+          <tied type="stop" />
+        </notations>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
       </note>
     </measure>
     <measure number="4">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -253,6 +347,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -262,6 +357,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -271,6 +367,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -280,11 +377,44 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
       </note>
     </measure>
     <measure number="5">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -294,6 +424,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -303,6 +434,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -312,6 +444,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -321,11 +454,44 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
       </note>
     </measure>
     <measure number="6">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -335,6 +501,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -344,6 +511,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -353,6 +521,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -363,6 +532,42 @@
         <tie type="start" />
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="start" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <tie type="start" />
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -371,6 +576,7 @@
     <measure number="7">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -381,6 +587,21 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="stop" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>4</duration>
+        <tie type="stop" />
+        <voice>1</voice>
+        <type>whole</type>
+        <staff>2</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -389,6 +610,7 @@
     <measure number="8">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -398,6 +620,7 @@
         <duration>2</duration>
         <voice>1</voice>
         <type>half</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -408,6 +631,7 @@
         <tie type="start" />
         <voice>1</voice>
         <type>half</type>
+        <staff>1</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -424,6 +648,7 @@
         <voice>1</voice>
         <type>half</type>
         <accidental>flat</accidental>
+        <staff>1</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -438,6 +663,28 @@
         <tie type="start" />
         <voice>1</voice>
         <type>half</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="start" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>half</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <tie type="start" />
+        <voice>1</voice>
+        <type>half</type>
+        <staff>2</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -446,6 +693,7 @@
     <measure number="9">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -456,6 +704,7 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -471,6 +720,7 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -485,6 +735,21 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="stop" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>4</duration>
+        <tie type="stop" />
+        <voice>1</voice>
+        <type>whole</type>
+        <staff>2</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -493,6 +758,7 @@
     <measure number="10">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -502,6 +768,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -511,6 +778,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -522,6 +790,7 @@
         <voice>1</voice>
         <type>quarter</type>
         <accidental>flat</accidental>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -531,11 +800,44 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
       </note>
     </measure>
     <measure number="11">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -545,6 +847,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -556,6 +859,7 @@
         <voice>1</voice>
         <type>quarter</type>
         <accidental>flat</accidental>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -565,6 +869,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -574,11 +879,44 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
       </note>
     </measure>
     <measure number="12">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -588,6 +926,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -599,6 +938,7 @@
         <voice>1</voice>
         <type>quarter</type>
         <accidental>flat</accidental>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -608,6 +948,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -617,11 +958,44 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
       </note>
     </measure>
     <measure number="13">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -633,6 +1007,7 @@
         <voice>1</voice>
         <type>quarter</type>
         <accidental>flat</accidental>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -642,6 +1017,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -652,6 +1028,35 @@
         <tie type="start" />
         <voice>1</voice>
         <type>half</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="start" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <tie type="start" />
+        <voice>1</voice>
+        <type>half</type>
+        <staff>2</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -660,6 +1065,7 @@
     <measure number="14">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -671,6 +1077,7 @@
         <voice>1</voice>
         <type>half</type>
         <dot />
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -684,6 +1091,33 @@
         <tie type="start" />
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="start" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>3</duration>
+        <tie type="stop" />
+        <voice>1</voice>
+        <type>half</type>
+        <dot />
+        <staff>2</staff>
+        <notations>
+          <tied type="stop" />
+        </notations>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <tie type="start" />
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -692,6 +1126,7 @@
     <measure number="15">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -702,6 +1137,7 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>half</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -715,6 +1151,7 @@
         <tie type="start" />
         <voice>1</voice>
         <type>half</type>
+        <staff>1</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -731,6 +1168,7 @@
         <voice>1</voice>
         <type>half</type>
         <accidental>flat</accidental>
+        <staff>1</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -745,6 +1183,32 @@
         <tie type="start" />
         <voice>1</voice>
         <type>half</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="start" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <tie type="stop" />
+        <voice>1</voice>
+        <type>half</type>
+        <staff>2</staff>
+        <notations>
+          <tied type="stop" />
+        </notations>
+      </note>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <tie type="start" />
+        <voice>1</voice>
+        <type>half</type>
+        <staff>2</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -753,6 +1217,7 @@
     <measure number="16">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -763,6 +1228,7 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -778,6 +1244,7 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -792,6 +1259,21 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="stop" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>4</duration>
+        <tie type="stop" />
+        <voice>1</voice>
+        <type>whole</type>
+        <staff>2</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -800,6 +1282,7 @@
     <measure number="17">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -809,6 +1292,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -818,6 +1302,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -829,6 +1314,7 @@
         <voice>1</voice>
         <type>quarter</type>
         <accidental>flat</accidental>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -838,11 +1324,44 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
       </note>
     </measure>
     <measure number="18">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -852,6 +1371,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -861,6 +1381,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -870,6 +1391,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -879,11 +1401,44 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
       </note>
     </measure>
     <measure number="19">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -895,6 +1450,7 @@
         <voice>1</voice>
         <type>quarter</type>
         <accidental>flat</accidental>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -906,6 +1462,7 @@
         <voice>1</voice>
         <type>quarter</type>
         <accidental>flat</accidental>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -915,6 +1472,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -924,11 +1482,44 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
       </note>
     </measure>
     <measure number="20">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -940,6 +1531,7 @@
         <voice>1</voice>
         <type>quarter</type>
         <accidental>flat</accidental>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -949,6 +1541,7 @@
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
       </note>
       <note>
         <pitch>
@@ -959,6 +1552,35 @@
         <tie type="start" />
         <voice>1</voice>
         <type>half</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="start" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+      <note>
+        <rest />
+        <duration>2</duration>
+        <tie type="start" />
+        <voice>1</voice>
+        <type>half</type>
+        <staff>2</staff>
         <notations>
           <tied type="start" />
         </notations>
@@ -967,6 +1589,7 @@
     <measure number="21">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -978,6 +1601,23 @@
         <tie type="start" />
         <voice>1</voice>
         <type>whole</type>
+        <staff>1</staff>
+        <notations>
+          <tied type="stop" />
+          <tied type="start" />
+        </notations>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>4</duration>
+        <tie type="stop" />
+        <tie type="start" />
+        <voice>1</voice>
+        <type>whole</type>
+        <staff>2</staff>
         <notations>
           <tied type="stop" />
           <tied type="start" />
@@ -987,6 +1627,7 @@
     <measure number="22">
       <attributes>
         <divisions>1</divisions>
+        <staves>2</staves>
       </attributes>
       <note>
         <pitch>
@@ -997,6 +1638,7 @@
         <tie type="stop" />
         <voice>1</voice>
         <type>quarter</type>
+        <staff>1</staff>
         <notations>
           <tied type="stop" />
         </notations>
@@ -1007,6 +1649,29 @@
         <voice>1</voice>
         <type>half</type>
         <dot />
+        <staff>1</staff>
+      </note>
+      <backup>
+        <duration>4</duration>
+      </backup>
+      <note>
+        <rest />
+        <duration>1</duration>
+        <tie type="stop" />
+        <voice>1</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+        <notations>
+          <tied type="stop" />
+        </notations>
+      </note>
+      <note>
+        <rest />
+        <duration>3</duration>
+        <voice>1</voice>
+        <type>half</type>
+        <dot />
+        <staff>2</staff>
       </note>
       <barline location="right">
         <bar-style>light-heavy</bar-style>
