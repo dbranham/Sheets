@@ -181,6 +181,7 @@ def findSubdivision(onsetFrames, quarterNoteFrames):
 TEMPO_ADAPTATION = 0.3      # how far the tempo moves towards each note's length
 TEMPO_FIT = 0.3             # a note's length is clear if it's this close to a whole number of units
 TEMPO_RANGE = (0.5, 3.0)    # the tempo can't drift further than this from the starting one, as a multiple of it
+SAME_LENGTH_TOLERANCE = 0.25    # a note this close to the previous one's length is written the same
 BEAT_GRIDS = (1, 2, 3, 4, 6)    # equal parts a single beat can be divided into, coarsest first
 BEAT_TOLERANCE_FRAMES = 1.25    # onsets are measured in whole frames, so a note's length can be a frame out
 
@@ -247,6 +248,13 @@ def findNoteDurations(onsetFrames, quarterNoteFrames, subdivision):
             isRepeated = not isClear and previousUnits in (int(ratio), int(ratio) + 1)
             if isRepeated:
                 units = int(previousUnits)
+
+            # A sudden change of tempo can leave a note nearer to a value on a fine grid than to the one it
+            # has, such as 5 32nds for an eighth. Rhythms which differ are further apart than this.
+            isAsLong = index > 1 and abs(segmentFrames[index] / segmentFrames[index - 1] - 1) <= SAME_LENGTH_TOLERANCE
+            if isAsLong and previousUnits.denominator == 1:
+                units = int(previousUnits)
+                isClear = True
 
             lengths = [Fraction(units, subdivision)]
             isMeasured = isClear or isRepeated
