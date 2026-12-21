@@ -8,7 +8,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from generateScoreFromAudioFile import buildScoreFromAudioFile
 
-# each MusicXML file in answerKeys holds the notes played in the recording of the same name, at its tempo
+# each MusicXML file in answerKeys holds the notes played in the recording of the same name, written at the
+# tempo detected from it, as scores are generated without giving one. The Bach prelude is detected at double its
+# speed, so its key has eighth notes where the piece has sixteenths
 
 # the current accuracy of each recording, rounded down. Raise these as the transcription improves:
 #   found:     share of the notes in the answer key which are in the score
@@ -193,7 +195,8 @@ def checkAccuracy(xmlPath, keyPath):
 
     # note lengths only compare at the same tempo
     if scoreTempo != keyTempo:
-        print(f"WARNING: the score's tempo is {scoreTempo}. Durations only compare with --tempo {keyTempo}")
+        print(f"WARNING: the score's tempo is {scoreTempo}, and the answer key's is {keyTempo}. "
+              "Durations only compare at the same tempo")
 
     print("PASSED" if passed else "FAILED")
 
@@ -209,7 +212,7 @@ if __name__ == '__main__':
         "filename",
         nargs="?",
         type=Path,
-        help="path to a MusicXML file made at the answer key's tempo, or the name of a file in src/tests/results, "
+        help="path to a MusicXML file, or the name of a file in src/tests/results, "
              "named after its recording (default: generate one from each recording which has an answer key, "
              "without changing the results folder)")
     args = parser.parse_args()
@@ -231,14 +234,13 @@ if __name__ == '__main__':
             try:
                 scorePath = xmlPath
                 if scorePath is None:
-                    tempo = readScore(keyPath)[0]
                     audioPath = next((testDir / "audio").glob(f"{keyPath.stem}.*"), None)
-                    if audioPath is None or tempo is None:
-                        parser.error(f"{keyPath.name} needs a recording of the same name, and a tempo mark")
+                    if audioPath is None:
+                        parser.error(f"{keyPath.name} needs a recording of the same name")
 
-                    print(f"Generating a score of {audioPath.name} at {tempo} BPM...")
+                    print(f"Generating a score of {audioPath.name}...")
                     scorePath = Path(tempDir) / keyPath.name
-                    buildScoreFromAudioFile(audioPath, float(tempo)).export_xml(scorePath)
+                    buildScoreFromAudioFile(audioPath).export_xml(scorePath)
 
                 passed = checkAccuracy(scorePath, keyPath) and passed
             except (ValueError, ET.ParseError) as error:
