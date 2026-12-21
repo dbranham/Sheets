@@ -181,6 +181,9 @@ TEMPO_ADAPTATION = 0.3      # how far the tempo moves towards each note's length
 TEMPO_FIT = 0.3             # a note's length is clear if it's this close to a whole number of units
 TEMPO_RANGE = (0.5, 3.0)    # the tempo can't drift further than this from the starting one, as a multiple of a unit
 
+# an onset this close to the start, about 0.1 seconds, is the attack of a recording which starts with its first note
+FIRST_ATTACK_FRAMES = 4
+
 def findNoteDurations(onsetFrames, quarterNoteFrames, subdivision):
     # Duration of each segment in subdivisions, where segment n ends at onsetFrames[n] (inclusive).
     # The tempo of a performance is rarely constant, a piece can slow down at the end, and rounding each
@@ -188,12 +191,15 @@ def findNoteDurations(onsetFrames, quarterNoteFrames, subdivision):
     # Instead follow the tempo: each note is rounded to a whole number of units at the current tempo,
     # then the tempo moves towards how long a unit appears to have been in that note.
     # Every note lasts at least one subdivision, only the first segment, the gap before the first onset,
-    # can round down to nothing.
+    # can last nothing: it rounds down, or it's only the start of the first note's attack.
     startFrames = quarterNoteFrames / subdivision
     segmentFrames = np.diff(onsetFrames, prepend=-1)
     durations = [int(segmentFrames[0] / startFrames + 0.5)]
     if len(onsetFrames) == 1:
         return [max(1, durations[0])]
+
+    if onsetFrames[0] <= FIRST_ATTACK_FRAMES:
+        durations[0] = 0
 
     unitFrames = startFrames
     previousUnits = None
@@ -331,7 +337,8 @@ def buildScoreFromAudioFile(filename, tempo=None):
                     noteTemplates)
 
                 # compare just before the onset to the attack, to leave out notes which are still sounding
-                if segmentStart > 0 and midiValues:
+                # nothing can still be sounding if the recording started with this note
+                if segmentStart > FIRST_ATTACK_FRAMES + 1 and midiValues:
                     onset = segmentStart - 1
                     attackEnd = max(onset, min(onset + 3, onsetFrame - 1))
                     struckNotes = findStruckNotes(
