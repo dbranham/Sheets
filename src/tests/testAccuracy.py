@@ -19,6 +19,11 @@ from generateScoreFromAudioFile import buildScoreFromAudioFile
 MINIMUMS = {
     "bach-prelude-c-major-156935": {"found": 0.898, "correct": 0.890, "durations": 0.971},
     "Reference Scales_On C": {"found": 1.0, "correct": 1.0, "durations": 0.980},
+    "low-neighboring-notes": {"found": 0.894, "correct": 0.790, "durations": 1.0},
+    "octave-over-held-note": {"found": 1.0, "correct": 1.0, "durations": 1.0},
+    "octaves-together": {"found": 0.666, "correct": 1.0, "durations": 1.0},
+    "quiet-notes": {"found": 1.0, "correct": 1.0, "durations": 1.0},
+    "repeated-notes": {"found": 0.922, "correct": 1.0, "durations": 1.0},
     "ritardando": {"found": 1.0, "correct": 1.0, "durations": 1.0},
     "triplets": {"found": 1.0, "correct": 1.0, "durations": 1.0},
     "single-keys": {"found": 0.795, "correct": 0.551, "durations": 1.0},
