@@ -19,6 +19,8 @@ from generateScoreFromAudioFile import buildScoreFromAudioFile
 MINIMUMS = {
     "bach-prelude-c-major-156935": {"found": 0.898, "correct": 0.890, "durations": 0.971},
     "Reference Scales_On C": {"found": 1.0, "correct": 1.0, "durations": 0.980},
+    "single-keys": {"found": 0.795, "correct": 0.551, "durations": 1.0},
+    "octave-pairs": {"found": 0.480, "correct": 0.784, "durations": 1.0},
 }
 
 SEMITONES = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
