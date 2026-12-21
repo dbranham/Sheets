@@ -11,3 +11,8 @@ __pycache__/
 
 # Temporary test audio from librosa
 src/tests/audio/librosa/
+
+# except the reference scores and the answer keys of the tests
+!src/tests/results/bach-prelude-c-major-156935.xml
+!src/tests/results/Reference Scales_On C.xml
+!src/tests/answerKeys/*.xml

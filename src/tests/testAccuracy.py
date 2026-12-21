@@ -8,98 +8,44 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from generateScoreFromAudioFile import buildScoreFromAudioFile
 
-AUDIO_FILENAME = "bach-prelude-c-major-156935.mp3"
-TEMPO = 64          # the detected tempo is double this, which would put every barline in the wrong place
-SKIPPED_BAR = 26    # this recording leaves out bar 26 of the piece
+# each MusicXML file in answerKeys holds the notes played in the recording of the same name, at its tempo
 
-# the current accuracy, rounded down. Raise these as the transcription improves
-MINIMUM_FOUND = 0.898       # share of the notes in the piece which are in the score
-MINIMUM_CORRECT = 0.890     # share of the notes in the score which are in the piece
+# the current accuracy of each recording, rounded down. Raise these as the transcription improves:
+#   found:     share of the notes in the answer key which are in the score
+#   correct:   share of the notes in the score which are in the answer key
+#   durations: share of the matched chords which last as long as in the answer key, except the final chord
+MINIMUMS = {
+    "bach-prelude-c-major-156935": {"found": 0.898, "correct": 0.890, "durations": 0.971},
+    "Reference Scales_On C": {"found": 1.0, "correct": 1.0, "durations": 0.980},
+}
 
 SEMITONES = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
 NOTE_NAMES = ('C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B')
 
-# Bach, Prelude in C major, BWV 846. Bars 1 to 32 each have 5 notes, played 1 2 3 4 5 3 4 5, twice
-PATTERN_BARS = (
-    "C4 E4 G4 C5 E5",       # 1
-    "C4 D4 A4 D5 F5",
-    "B3 D4 G4 D5 F5",
-    "C4 E4 G4 C5 E5",
-    "C4 E4 A4 E5 A5",       # 5
-    "C4 D4 F#4 A4 D5",
-    "B3 D4 G4 D5 G5",
-    "B3 C4 E4 G4 C5",
-    "A3 C4 E4 G4 C5",
-    "D3 A3 D4 F#4 C5",      # 10
-    "G3 B3 D4 G4 B4",
-    "G3 Bb3 E4 G4 C#5",
-    "F3 A3 D4 A4 D5",
-    "F3 Ab3 D4 F4 B4",
-    "E3 G3 C4 G4 C5",       # 15
-    "E3 F3 A3 C4 F4",
-    "D3 F3 A3 C4 F4",
-    "G2 D3 G3 B3 F4",
-    "C3 E3 G3 C4 E4",
-    "C3 G3 Bb3 C4 E4",      # 20
-    "F2 F3 A3 C4 E4",
-    "F#2 C3 A3 C4 Eb4",
-    "Ab2 F3 B3 C4 D4",
-    "G2 F3 G3 B3 D4",
-    "G2 E3 G3 C4 E4",       # 25
-    "G2 D3 G3 C4 F4",
-    "G2 D3 G3 B3 F4",
-    "G2 Eb3 A3 C4 F#4",
-    "G2 E3 G3 C4 G4",
-    "G2 D3 G3 C4 F4",       # 30
-    "G2 D3 G3 B3 F4",
-    "C2 C3 G3 Bb3 E4",
-)
-PATTERN_ORDER = (0, 1, 2, 3, 4, 2, 3, 4) * 2
-
-# the ending, with a space between sixteenths and a + between notes played together
-ENDING_BARS = (
-    "C2 C3 F3 A3 C4 F4 C4 A3 C4 A3 F3 A3 F3 D3 F3 D3",      # 33
-    "C2 B2 G4 B4 D5 F5 D5 B4 D5 B4 G4 B4 D4 F4 E4 D4",
-    "C2+C3+E4+G4+C5",                                       # 35
-)
-
 def getMidiValue(step, alter, octave):
     return 12 * (octave + 1) + SEMITONES[step] + alter
-
-def getMidiValueFromName(name):
-    alter = name.count('#') - name.count('b')
-    return getMidiValue(name[0], alter, int(name[-1]))
 
 def getNoteName(midiValue):
     return f"{NOTE_NAMES[midiValue % 12]}{midiValue // 12 - 1}"
 
-def createAnswerKey():
-    # a set of (measure in the score, quarter notes into the measure, MIDI value), one for each note played
-    bars = []
-    for pattern in PATTERN_BARS:
-        names = pattern.split()
-        bars.append([names[index] for index in PATTERN_ORDER])
-    bars += [bar.split() for bar in ENDING_BARS]
-    del bars[SKIPPED_BAR - 1]
-
-    return {
-        (measure, Fraction(sixteenth, 4), getMidiValueFromName(name))
-        for measure, bar in enumerate(bars, start=1)
-        for sixteenth, names in enumerate(bar)
-        for name in names.split('+')}
-
-def readNotesFromXml(xmlPath):
-    # the same as the answer key, read from a MusicXML file
+def readScore(xmlPath):
+    # Returns the tempo, and a list of (start, duration, MIDI values, bar, position in the bar), one for each
+    # moment at which notes are played. Times are in quarter notes, and a duration lasts until the next
+    # moment, so a score which holds notes in separate voices compares with one which doesn't
     root = ET.parse(xmlPath).getroot()
     if root.tag != 'score-partwise':
         raise ValueError("not a MusicXML score")
 
-    notes = set()
+    onsets = {}     # start: (MIDI values, bar, position in the bar)
+    end = Fraction(0)
     for part in root.iter('part'):
         divisions = 1
+        measureStart = Fraction(0)
         for measureNumber, measure in enumerate(part.iter('measure'), start=1):
-            position = chordPosition = Fraction(0)
+            position = chordPosition = length = Fraction(0)
             for element in measure:
+                # the measure is as long as the furthest point reached in it, including by rests
+                length = max(length, position)
                 if element.tag == 'attributes':
                     divisions = int(element.findtext('divisions', str(divisions)))
                 elif element.tag == 'backup':
@@ -108,65 +54,146 @@ def readNotesFromXml(xmlPath):
                     position += Fraction(int(element.findtext('duration')), divisions)
                 elif element.tag == 'note':
                     # every note of a chord after the first starts where the first one did
+                    duration = Fraction(int(element.findtext('duration', '0')), divisions)
                     if element.find('chord') is None:
                         chordPosition = position
-                        position += Fraction(int(element.findtext('duration', '0')), divisions)
+                        position += duration
+
+                    pitch = element.find('pitch')
+                    if pitch is None:
+                        continue
+
+                    end = max(end, measureStart + chordPosition + duration)
 
                     # a note tied to an earlier one isn't played again
-                    isTiedOver = any(tie.get('type') == 'stop' for tie in element.findall('tie'))
-                    pitch = element.find('pitch')
-                    if pitch is None or isTiedOver:
+                    if any(tie.get('type') == 'stop' for tie in element.findall('tie')):
                         continue
 
                     midiValue = getMidiValue(
                         pitch.findtext('step'),
                         int(float(pitch.findtext('alter', '0'))),
                         int(pitch.findtext('octave')))
-                    notes.add((measureNumber, chordPosition, midiValue))
+                    onset = onsets.setdefault(measureStart + chordPosition, (set(), measureNumber, chordPosition))
+                    onset[0].add(midiValue)
 
-    return notes
+            measureStart += max(length, position)
 
-def describeNotes(notes):
+    starts = sorted(onsets)
+    chords = [
+        (start, nextStart - start, *onsets[start])
+        for start, nextStart in zip(starts, starts[1:] + [end])]
+
+    return root.findtext('.//per-minute'), chords
+
+def alignChords(keyChords, scoreChords):
+    # Match the two sequences of chords in order, as a text diff matches lines, so that a chord which is
+    # too long or too short doesn't put all the later ones out of place. A chord can be left unmatched,
+    # for example the second of two sixteenths which were written as one eighth.
+    # Returns a list of (key chord, score chord), where one of them is None if it was left unmatched.
+    # The best match has the most notes in common, then the most equal durations, then the fewest unmatched
+    def pairValue(keyChord, scoreChord):
+        sharedCount = len(keyChord[2] & scoreChord[2])
+        sameDuration = sharedCount > 0 and keyChord[1] == scoreChord[1]
+        return sharedCount * 100_000_000 + sameDuration * 10_000
+
+    # best[i][j] is the value of the best match of the first i key chords and the first j score chords
+    best = [[-j for j in range(len(scoreChords) + 1)]]
+    for i, keyChord in enumerate(keyChords, start=1):
+        row = [-i]
+        for j, scoreChord in enumerate(scoreChords, start=1):
+            row.append(max(
+                best[i - 1][j - 1] + pairValue(keyChord, scoreChord),
+                best[i - 1][j] - 1,
+                row[j - 1] - 1))
+        best.append(row)
+
+    # walk back from the end to find which chords were matched
+    pairs = []
+    i, j = len(keyChords), len(scoreChords)
+    while i > 0 or j > 0:
+        if i > 0 and j > 0 and best[i][j] == best[i - 1][j - 1] + pairValue(keyChords[i - 1], scoreChords[j - 1]):
+            i, j = i - 1, j - 1
+            pairs.append((keyChords[i], scoreChords[j]))
+        elif i > 0 and best[i][j] == best[i - 1][j] - 1:
+            i -= 1
+            pairs.append((keyChords[i], None))
+        else:
+            j -= 1
+            pairs.append((None, scoreChords[j]))
+
+    return pairs[::-1]
+
+def describeNotes(position, midiValues):
     # for example 4:D5 is a D5 on the 4th sixteenth of the bar
-    descriptions = []
-    for _, position, midiValue in sorted(notes):
-        sixteenth = float(4 * position + 1)
-        descriptions.append(f"{sixteenth:g}:{getNoteName(midiValue)}")
+    return [f"{float(4 * position + 1):g}:{getNoteName(midiValue)}" for midiValue in sorted(midiValues)]
 
-    return " ".join(descriptions) or "-"
+def printMistakes(pairs, finalChord):
+    bars = {}       # bar: (missing, wrong, wrong durations)
+    bar, position = 1, Fraction(0)
+    for keyChord, scoreChord in pairs:
+        # an unmatched score chord is listed at the position of the key chord before it
+        if keyChord is not None:
+            _, duration, midiValues, bar, position = keyChord
+        missing, wrong, wrongDurations = bars.setdefault(bar, ([], [], []))
 
-def printMistakes(answerKey, scoreNotes):
-    print("Mistakes, as sixteenth:note. Bars are numbered as in the score")
-    for measure in sorted({note[0] for note in answerKey | scoreNotes}):
-        expected = {note for note in answerKey if note[0] == measure}
-        written = {note for note in scoreNotes if note[0] == measure}
-        if expected == written:
+        if scoreChord is None:
+            missing += describeNotes(position, midiValues)
+        elif keyChord is None:
+            wrong += describeNotes(position, scoreChord[2])
+        else:
+            missing += describeNotes(position, midiValues - scoreChord[2])
+            wrong += describeNotes(position, scoreChord[2] - midiValues)
+            if keyChord is not finalChord and midiValues & scoreChord[2] and duration != scoreChord[1]:
+                wrongDurations.append(
+                    f"{float(4 * position + 1):g}:{float(4 * scoreChord[1]):g}(not {float(4 * duration):g})")
+
+    print("Mistakes, as sixteenth:note. Bars and positions are those of the answer key.")
+    print("Durations are in sixteenths: 3:2(not 1) is a chord on the 3rd sixteenth written as an eighth")
+    for bar, mistakes in sorted(bars.items()):
+        if not any(mistakes):
             continue
 
-        print(f"  bar {measure}: found {len(expected & written)} of {len(expected)}")
-        print(f"    missing: {describeNotes(expected - written)}")
-        print(f"    wrong:   {describeNotes(written - expected)}")
+        print(f"  bar {bar}:")
+        for label, descriptions in zip(("missing:", "wrong:", "duration:"), mistakes):
+            if descriptions:
+                print(f"    {label:9} {' '.join(descriptions)}")
     print()
 
-def checkAccuracy(xmlPath):
-    # a note is only right if it has the right pitch, in the right bar, at the right position in the bar.
-    # Note lengths aren't checked
-    answerKey = createAnswerKey()
-    scoreNotes = readNotesFromXml(xmlPath)
-    rightCount = len(answerKey & scoreNotes)
+def checkAccuracy(xmlPath, keyPath):
+    # a note is only right if it has the right pitch, in a chord matched to the one holding it in the answer key
+    keyTempo, keyChords = readScore(keyPath)
+    scoreTempo, scoreChords = readScore(xmlPath)
+    pairs = alignChords(keyChords, scoreChords)
+    matched = [(key, score) for key, score in pairs if key and score and key[2] & score[2]]
 
-    found = rightCount / len(answerKey)
-    correct = rightCount / len(scoreNotes) if scoreNotes else 0.0
-    passed = found >= MINIMUM_FOUND and correct >= MINIMUM_CORRECT
+    keyCount = sum(len(chord[2]) for chord in keyChords)
+    scoreCount = sum(len(chord[2]) for chord in scoreChords)
+    rightCount = sum(len(key[2] & score[2]) for key, score in matched)
+    # the final chord's length isn't checked, as it depends on how long the recording lets it fade
+    finalChord = keyChords[-1]
+    timed = [(key, score) for key, score in matched if key is not finalChord]
+    durationCount = sum(key[1] == score[1] for key, score in timed)
+    chordCount = sum(key[2] == score[2] for key, score in matched)
 
-    printMistakes(answerKey, scoreNotes)
-    print(f"found:   {found:6.1%}  ({rightCount} of the {len(answerKey)} notes in the piece), minimum {MINIMUM_FOUND:.1%}")
-    print(f"correct: {correct:6.1%}  ({rightCount} of the {len(scoreNotes)} notes in the score), minimum {MINIMUM_CORRECT:.1%}")
+    results = {
+        "found": (rightCount, keyCount, "notes in the answer key"),
+        "correct": (rightCount, scoreCount, "notes in the score"),
+        "durations": (durationCount, len(timed), "matched chords before the final one"),
+    }
+    minimums = MINIMUMS.get(keyPath.stem, {})
 
-    # positions only line up with the piece at the right tempo
-    tempoMark = ET.parse(xmlPath).getroot().findtext('.//per-minute')
-    if tempoMark != str(TEMPO):
-        print(f"WARNING: the score's tempo is {tempoMark}. The bars only match the piece with --tempo {TEMPO}")
+    printMistakes(pairs, finalChord)
+    passed = True
+    for name, (count, total, description) in results.items():
+        share = count / total if total else 0.0
+        minimum = minimums.get(name, 0.0)
+        passed = passed and share >= minimum
+        print(f"{name + ':':11}{share:6.1%}  ({count} of the {total} {description}), minimum {minimum:.1%}")
+    print(f"chords with exactly the right notes: {chordCount} of {len(keyChords)}")
+
+    # note lengths only compare at the same tempo
+    if scoreTempo != keyTempo:
+        print(f"WARNING: the score's tempo is {scoreTempo}. Durations only compare with --tempo {keyTempo}")
 
     print("PASSED" if passed else "FAILED")
 
@@ -175,30 +202,46 @@ def checkAccuracy(xmlPath):
 if __name__ == '__main__':
     testDir = Path(__file__).resolve().parent
     resultsDir = testDir / "results"
+    keyPaths = sorted((testDir / "answerKeys").glob("*.xml"))
 
-    parser = argparse.ArgumentParser(description="Check a score of the Bach prelude against the notes of the piece.")
+    parser = argparse.ArgumentParser(description="Check generated scores against the answer keys.")
     parser.add_argument(
         "filename",
         nargs="?",
         type=Path,
-        help=f"path to a MusicXML file made with --tempo {TEMPO}, or the name of a file in src/tests/results "
-             "(default: generate one from the audio, without changing the results folder)")
+        help="path to a MusicXML file made at the answer key's tempo, or the name of a file in src/tests/results, "
+             "named after its recording (default: generate one from each recording which has an answer key, "
+             "without changing the results folder)")
     args = parser.parse_args()
 
-    with tempfile.TemporaryDirectory() as tempDir:
-        if args.filename is None:
-            print(f"Generating a score of {AUDIO_FILENAME} at {TEMPO} BPM...")
-            xmlPath = Path(tempDir) / "accuracy.xml"
-            buildScoreFromAudioFile(testDir / "audio" / AUDIO_FILENAME, TEMPO).export_xml(xmlPath)
-        else:
-            # use the path as given, otherwise look for it in the results folder
-            xmlPath = args.filename if args.filename.is_file() else resultsDir / args.filename
-            if not xmlPath.is_file():
-                parser.error(f"XML file not found: {args.filename}")
+    xmlPath = None
+    if args.filename is not None:
+        # use the path as given, otherwise look for it in the results folder
+        xmlPath = args.filename if args.filename.is_file() else resultsDir / args.filename
+        if not xmlPath.is_file():
+            parser.error(f"XML file not found: {args.filename}")
 
-        try:
-            passed = checkAccuracy(xmlPath)
-        except (ValueError, ET.ParseError) as error:
-            parser.error(f"could not read {xmlPath}: {error}")
+        keyPaths = [keyPath for keyPath in keyPaths if keyPath.stem == xmlPath.stem]
+        if not keyPaths:
+            parser.error(f"no answer key named {xmlPath.stem}.xml")
+
+    passed = bool(keyPaths)
+    with tempfile.TemporaryDirectory() as tempDir:
+        for keyPath in keyPaths:
+            try:
+                scorePath = xmlPath
+                if scorePath is None:
+                    tempo = readScore(keyPath)[0]
+                    audioPath = next((testDir / "audio").glob(f"{keyPath.stem}.*"), None)
+                    if audioPath is None or tempo is None:
+                        parser.error(f"{keyPath.name} needs a recording of the same name, and a tempo mark")
+
+                    print(f"Generating a score of {audioPath.name} at {tempo} BPM...")
+                    scorePath = Path(tempDir) / keyPath.name
+                    buildScoreFromAudioFile(audioPath, float(tempo)).export_xml(scorePath)
+
+                passed = checkAccuracy(scorePath, keyPath) and passed
+            except (ValueError, ET.ParseError) as error:
+                parser.error(f"could not read the score or answer key: {error}")
 
     sys.exit(0 if passed else 1)
