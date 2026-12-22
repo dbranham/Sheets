@@ -64,6 +64,10 @@ def findMidiValues(pitchClassStrengths, semitoneStrengths, noteTemplates):
 
     return sorted(midiValues)
 
+# the level of each semitone before an onset is averaged over up to this many frames
+LEVEL_FRAMES = 5
+ATTACK_FRAMES_SKIPPED = 4   # frames after the previous onset which are left out of that average
+
 def findStruckNotes(midiValues, strengthsBefore, strengthsAfter, noteTemplates):
     # which of the notes were played at this onset, rather than still sounding from an earlier one
     increases = np.maximum(strengthsAfter - strengthsBefore, 0)
@@ -386,9 +390,18 @@ def buildScoreFromAudioFile(filename, tempo=None):
                 if segmentStart > FIRST_ATTACK_FRAMES + 1 and midiValues:
                     onset = segmentStart - 1
                     attackEnd = max(onset, min(onset + 3, onsetFrame - 1))
+
+                    # Average the level before the onset, as low notes a semitone or so apart pulse while they're
+                    # held, and a single frame at the bottom of a pulse makes them seem to be played again.
+                    # The average doesn't reach back into the previous note's attack, which would hide a repeat.
+                    previousOnset = onsetFrames[segmentNumber - 2] if segmentNumber >= 2 else 0
+                    levelStart = max(onset - 1 - LEVEL_FRAMES, previousOnset + ATTACK_FRAMES_SKIPPED)
+                    levelStart = max(0, min(levelStart, onset - 2))     # at least 1 frame
+                    strengthsBefore = semitones[:, levelStart:max(1, onset - 1)].mean(axis=1)
+
                     struckNotes = findStruckNotes(
                         midiValues,
-                        semitones[:, max(0, onset - 2)],
+                        strengthsBefore,
                         semitones[:, onset:attackEnd + 1].max(axis=1),
                         noteTemplates)
 
