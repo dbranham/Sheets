@@ -18,108 +18,6 @@ LOWEST_MIDI_VALUE = 21  # A0
 SEMITONE_COUNT = 88     # standard piano, A0 through C8
 MIDDLE_C = 60           # the lowest note written in the treble clef, lower ones are in the bass clef
 
-def createNoteTemplates():
-    # column n is what the CQT shows when only semitone n is played: the note and its harmonics, with the leakage
-    # of each into the neighboring semitones (from the CQT's Hann window). Harmonic h is weighted 1/h^1.5, which is
-    # an amplitude of 1/h, times the 1/sqrt(h) that librosa.cqt scales higher frequencies by
-    binFrequencies = 2.0 ** (np.arange(SEMITONE_COUNT) / 12)    # relative to A0
-    qualityFactor = (2 ** (2 / 12) + 1) / (2 ** (2 / 12) - 1)   # cycles in each CQT window, about 17.3
-    templates = np.zeros((SEMITONE_COUNT, SEMITONE_COUNT))
-
-    for harmonic in range(1, 9):
-        offset = (np.outer(1 / binFrequencies, binFrequencies) * harmonic - 1) * qualityFactor
-        # a Hann window is a constant plus a cosine, so its frequency response is the sum of 3 sincs
-        hannResponse = np.sinc(offset) + 0.5 * np.sinc(offset - 1) + 0.5 * np.sinc(offset + 1)
-        templates += harmonic ** -1.5 * np.abs(hannResponse)
-
-    # square root, so that quiet notes aren't drowned out by loud ones
-    templates = np.sqrt(templates)
-    return templates / np.linalg.norm(templates, axis=0)
-
-def findMidiValues(pitchClassStrengths, semitoneStrengths, noteTemplates):
-    # The chromagram decides which of the 12 notes are playing, the semitones decide in which octaves.
-    # The strongest semitone can't be used directly, as harmonics are often louder than the note itself,
-    # so find the mix of note templates which best explains all of the semitone strengths.
-    if semitoneStrengths.max() <= 0:
-        return []
-
-    relativeStrengths = semitoneStrengths / semitoneStrengths.max()
-    noteAmounts, _ = nnls(noteTemplates, np.sqrt(relativeStrengths))
-    noteAmounts /= noteAmounts.max()
-
-    # a note needs some energy at its own pitch, otherwise it's only explaining another note's harmonics
-    noteAmounts[relativeStrengths < 0.15] = 0
-
-    midiValues = []
-    for pitchClass in np.flatnonzero(pitchClassStrengths > 0.3):
-        # the chromagram starts at C, but the semitones start at LOWEST_MIDI_VALUE
-        lowestIndex = (pitchClass - LOWEST_MIDI_VALUE) % 12
-        octaveAmounts = noteAmounts[lowestIndex::12]
-        if octaveAmounts.max() <= 0.05:
-            continue
-
-        # more than one octave if they're about as strong as each other
-        for octave in np.flatnonzero(octaveAmounts >= 0.9 * octaveAmounts.max()):
-            midiValues.append(int(LOWEST_MIDI_VALUE + lowestIndex + 12 * octave))
-
-    return sorted(midiValues)
-
-# the level of each semitone before an onset is averaged over up to this many frames
-LEVEL_FRAMES = 5
-ATTACK_FRAMES_SKIPPED = 4   # frames after the previous onset which are left out of that average
-
-def findStruckNotes(midiValues, strengthsBefore, strengthsAfter, noteTemplates):
-    # which of the notes were played at this onset, rather than still sounding from an earlier one
-    increases = np.maximum(strengthsAfter - strengthsBefore, 0)
-    if len(midiValues) == 0 or increases.max() <= 0:
-        return []
-
-    relativeIncreases = increases / increases.max()
-    noteIndexes = np.array(midiValues) - LOWEST_MIDI_VALUE
-    harmonicOffsets = np.round(12 * np.log2(np.arange(1, 9))).astype(int)     # semitones above the note
-
-    # 1. A played note gets louder at its own pitch. As another note's harmonics can make it louder too,
-    # it also has to be a large part of the mix of notes which best explains the increase in sound.
-    isLouder = (relativeIncreases >= 0.15) & (strengthsAfter >= 1.15 * strengthsBefore)
-    noteAmounts, _ = nnls(noteTemplates, np.sqrt(relativeIncreases))
-
-    # A note an octave above a held note is missed by findMidiValues, as it looks like the held note's harmonic.
-    # If it's the main new sound, it was played, unless the lower note's 3rd or 5th harmonic also jumped.
-    # Those can't come from the upper note, so they mean that the lower note was played again.
-    newIndex = np.argmax(noteAmounts * isLouder)
-    lowerIndex = newIndex - 12
-    if isLouder[newIndex] and newIndex not in noteIndexes and lowerIndex in noteIndexes:
-        oddBins = lowerIndex + harmonicOffsets[[2, 4]]
-        oddBins = oddBins[oddBins < SEMITONE_COUNT]
-        oddHasJumped = (relativeIncreases[oddBins] >= 0.1) & (strengthsAfter[oddBins] >= 2 * strengthsBefore[oddBins])
-        if not oddHasJumped.any():
-            noteIndexes = np.sort(np.append(noteIndexes, newIndex))
-            midiValues = (noteIndexes + LOWEST_MIDI_VALUE).tolist()
-
-    louderAmounts = (noteAmounts * isLouder)[noteIndexes]
-    isStruck = (louderAmounts > 0) & (louderAmounts >= 0.3 * louderAmounts.max())
-
-    # 2. A repeated note can get quieter at its own pitch, as it interferes with its earlier vibration,
-    # but its octave harmonic still jumps. That only counts if no other played note explains the jump.
-    explainedBins = noteIndexes[isStruck][:, None] + harmonicOffsets
-    explainedBins = np.concatenate([explainedBins - 1, explainedBins, explainedBins + 1], axis=None)
-    hasJumped = (relativeIncreases >= 0.2) & (strengthsAfter >= 5 * strengthsBefore)
-    isInRange = (explainedBins >= 0) & (explainedBins < SEMITONE_COUNT)     # -1 would wrap around to C8
-    hasJumped[explainedBins[isInRange]] = False
-    for n, octaveIndex in enumerate(noteIndexes + 12):
-        if octaveIndex < SEMITONE_COUNT and hasJumped[octaveIndex]:
-            isStruck[n] = True
-
-    # 3. If that finds nothing, look for a softly repeated note, where at least 2 of the first 6 harmonics double
-    if not isStruck.any():
-        hasDoubled = (relativeIncreases >= 0.1) & (strengthsAfter >= 2 * strengthsBefore)
-        harmonicBins = [index + harmonicOffsets[:6] for index in noteIndexes]
-        doubledCounts = np.array([hasDoubled[bins[bins < SEMITONE_COUNT]].sum() for bins in harmonicBins])
-        if doubledCounts.max() >= 2:
-            isStruck[doubledCounts.argmax()] = True
-
-    return [midiValue for midiValue, struck in zip(midiValues, isStruck) if struck]
-
 def findShortestGap(gaps):
     # start from a low percentile rather than the minimum, which could be a false onset,
     # then move to the average of the gaps that are similar to it
@@ -159,6 +57,24 @@ def findOnsets(y, sr):
                 quietOnsets.append(peak)
 
     return np.union1d(onsets, quietOnsets).astype(int)
+
+def createNoteTemplates():
+    # column n is what the CQT shows when only semitone n is played: the note and its harmonics, with the leakage
+    # of each into the neighboring semitones (from the CQT's Hann window). Harmonic h is weighted 1/h^1.5, which is
+    # an amplitude of 1/h, times the 1/sqrt(h) that librosa.cqt scales higher frequencies by
+    binFrequencies = 2.0 ** (np.arange(SEMITONE_COUNT) / 12)    # relative to A0
+    qualityFactor = (2 ** (2 / 12) + 1) / (2 ** (2 / 12) - 1)   # cycles in each CQT window, about 17.3
+    templates = np.zeros((SEMITONE_COUNT, SEMITONE_COUNT))
+
+    for harmonic in range(1, 9):
+        offset = (np.outer(1 / binFrequencies, binFrequencies) * harmonic - 1) * qualityFactor
+        # a Hann window is a constant plus a cosine, so its frequency response is the sum of 3 sincs
+        hannResponse = np.sinc(offset) + 0.5 * np.sinc(offset - 1) + 0.5 * np.sinc(offset + 1)
+        templates += harmonic ** -1.5 * np.abs(hannResponse)
+
+    # square root, so that quiet notes aren't drowned out by loud ones
+    templates = np.sqrt(templates)
+    return templates / np.linalg.norm(templates, axis=0)
 
 SUBDIVISIONS = (1, 2, 3, 4, 6, 8, 12)   # quarters, eighths, triplets, sixteenths, sextuplets, thirty-seconds...
 SUBDIVISION_TOLERANCE = 0.25    # how far a note can be from a whole number of units, and still fit the grid
@@ -274,6 +190,98 @@ def findNoteDurations(onsetFrames, quarterNoteFrames, subdivision):
         index += len(lengths)
 
     return durations
+
+def findMidiValues(pitchClassStrengths, semitoneStrengths, noteTemplates):
+    # The chromagram decides which of the 12 notes are playing, the semitones decide in which octaves.
+    # The strongest semitone can't be used directly, as harmonics are often louder than the note itself,
+    # so find the mix of note templates which best explains all of the semitone strengths.
+    if semitoneStrengths.max() <= 0:
+        return []
+
+    relativeStrengths = semitoneStrengths / semitoneStrengths.max()
+    noteAmounts, _ = nnls(noteTemplates, np.sqrt(relativeStrengths))
+    noteAmounts /= noteAmounts.max()
+
+    # a note needs some energy at its own pitch, otherwise it's only explaining another note's harmonics
+    noteAmounts[relativeStrengths < 0.15] = 0
+
+    midiValues = []
+    for pitchClass in np.flatnonzero(pitchClassStrengths > 0.3):
+        # the chromagram starts at C, but the semitones start at LOWEST_MIDI_VALUE
+        lowestIndex = (pitchClass - LOWEST_MIDI_VALUE) % 12
+        octaveAmounts = noteAmounts[lowestIndex::12]
+        if octaveAmounts.max() <= 0.05:
+            continue
+
+        # more than one octave if they're about as strong as each other
+        for octave in np.flatnonzero(octaveAmounts >= 0.9 * octaveAmounts.max()):
+            midiValues.append(int(LOWEST_MIDI_VALUE + lowestIndex + 12 * octave))
+
+    return sorted(midiValues)
+
+# the level of each semitone before an onset is averaged over up to this many frames
+LEVEL_FRAMES = 5
+ATTACK_FRAMES_SKIPPED = 4   # frames after the previous onset which are left out of that average
+
+def findStrengthsBefore(semitones, onset, previousOnset):
+    # The level of each semitone before an onset. It's averaged, as low notes a semitone or so apart pulse while
+    # they're held, and a single frame at the bottom of a pulse makes them seem to be played again.
+    # The average doesn't reach back into the previous note's attack, which would hide a repeated note.
+    start = max(onset - 1 - LEVEL_FRAMES, previousOnset + ATTACK_FRAMES_SKIPPED)
+    start = max(0, min(start, onset - 2))       # at least 1 frame
+    return semitones[:, start:max(1, onset - 1)].mean(axis=1)
+
+def findStruckNotes(midiValues, strengthsBefore, strengthsAfter, noteTemplates):
+    # which of the notes were played at this onset, rather than still sounding from an earlier one
+    increases = np.maximum(strengthsAfter - strengthsBefore, 0)
+    if len(midiValues) == 0 or increases.max() <= 0:
+        return []
+
+    relativeIncreases = increases / increases.max()
+    noteIndexes = np.array(midiValues) - LOWEST_MIDI_VALUE
+    harmonicOffsets = np.round(12 * np.log2(np.arange(1, 9))).astype(int)     # semitones above the note
+
+    # 1. A played note gets louder at its own pitch. As another note's harmonics can make it louder too,
+    # it also has to be a large part of the mix of notes which best explains the increase in sound.
+    isLouder = (relativeIncreases >= 0.15) & (strengthsAfter >= 1.15 * strengthsBefore)
+    noteAmounts, _ = nnls(noteTemplates, np.sqrt(relativeIncreases))
+
+    # A note an octave above a held note is missed by findMidiValues, as it looks like the held note's harmonic.
+    # If it's the main new sound, it was played, unless the lower note's 3rd or 5th harmonic also jumped.
+    # Those can't come from the upper note, so they mean that the lower note was played again.
+    newIndex = np.argmax(noteAmounts * isLouder)
+    lowerIndex = newIndex - 12
+    if isLouder[newIndex] and newIndex not in noteIndexes and lowerIndex in noteIndexes:
+        oddBins = lowerIndex + harmonicOffsets[[2, 4]]
+        oddBins = oddBins[oddBins < SEMITONE_COUNT]
+        oddHasJumped = (relativeIncreases[oddBins] >= 0.1) & (strengthsAfter[oddBins] >= 2 * strengthsBefore[oddBins])
+        if not oddHasJumped.any():
+            noteIndexes = np.sort(np.append(noteIndexes, newIndex))
+            midiValues = (noteIndexes + LOWEST_MIDI_VALUE).tolist()
+
+    louderAmounts = (noteAmounts * isLouder)[noteIndexes]
+    isStruck = (louderAmounts > 0) & (louderAmounts >= 0.3 * louderAmounts.max())
+
+    # 2. A repeated note can get quieter at its own pitch, as it interferes with its earlier vibration,
+    # but its octave harmonic still jumps. That only counts if no other played note explains the jump.
+    explainedBins = noteIndexes[isStruck][:, None] + harmonicOffsets
+    explainedBins = np.concatenate([explainedBins - 1, explainedBins, explainedBins + 1], axis=None)
+    hasJumped = (relativeIncreases >= 0.2) & (strengthsAfter >= 5 * strengthsBefore)
+    isInRange = (explainedBins >= 0) & (explainedBins < SEMITONE_COUNT)     # -1 would wrap around to C8
+    hasJumped[explainedBins[isInRange]] = False
+    for n, octaveIndex in enumerate(noteIndexes + 12):
+        if octaveIndex < SEMITONE_COUNT and hasJumped[octaveIndex]:
+            isStruck[n] = True
+
+    # 3. If that finds nothing, look for a softly repeated note, where at least 2 of the first 6 harmonics double
+    if not isStruck.any():
+        hasDoubled = (relativeIncreases >= 0.1) & (strengthsAfter >= 2 * strengthsBefore)
+        harmonicBins = [index + harmonicOffsets[:6] for index in noteIndexes]
+        doubledCounts = np.array([hasDoubled[bins[bins < SEMITONE_COUNT]].sum() for bins in harmonicBins])
+        if doubledCounts.max() >= 2:
+            isStruck[doubledCounts.argmax()] = True
+
+    return [midiValue for midiValue, struck in zip(midiValues, isStruck) if struck]
 
 def createTempoMark(tempo):
     # show a whole number, as sheet music does
@@ -391,17 +399,11 @@ def buildScoreFromAudioFile(filename, tempo=None):
                     onset = segmentStart - 1
                     attackEnd = max(onset, min(onset + 3, onsetFrame - 1))
 
-                    # Average the level before the onset, as low notes a semitone or so apart pulse while they're
-                    # held, and a single frame at the bottom of a pulse makes them seem to be played again.
-                    # The average doesn't reach back into the previous note's attack, which would hide a repeat.
                     previousOnset = onsetFrames[segmentNumber - 2] if segmentNumber >= 2 else 0
-                    levelStart = max(onset - 1 - LEVEL_FRAMES, previousOnset + ATTACK_FRAMES_SKIPPED)
-                    levelStart = max(0, min(levelStart, onset - 2))     # at least 1 frame
-                    strengthsBefore = semitones[:, levelStart:max(1, onset - 1)].mean(axis=1)
 
                     struckNotes = findStruckNotes(
                         midiValues,
-                        strengthsBefore,
+                        findStrengthsBefore(semitones, onset, previousOnset),
                         semitones[:, onset:attackEnd + 1].max(axis=1),
                         noteTemplates)
 
